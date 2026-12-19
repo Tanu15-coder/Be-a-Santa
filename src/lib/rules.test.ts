@@ -14,7 +14,10 @@ describe("money", () => {
     expect(parseRupees("19.99")).toBe(1999);
     for (const bad of ["", "abc", "-5", "1.234", "1e5"]) expect(parseRupees(bad)).toBeNull();
   });
-  it("formats with Indian grouping", () => expect(formatPaise(50_000_00)).toBe("₹50,000"));
+  it("formats with Indian grouping, and paise only when there are some", () => {
+    expect(formatPaise(50_000_00)).toBe("₹50,000");
+    expect(formatPaise(250_50)).toBe("₹250.50");
+  });
 });
 
 describe("dates", () => {

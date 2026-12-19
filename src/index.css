@@ -87,7 +87,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 2.25rem 1.25rem 5rem; }
 .field input:not([type="file"]), .field select, .field textarea { width: 100%; font: inherit; color: inherit; padding: .55rem .7rem; border: 1.5px solid #7d9692; border-radius: 6px; background: var(--snow); }
 .field textarea { min-height: 6rem; resize: vertical; }
 .field [aria-invalid="true"] { border-color: var(--berry) !important; }
-.field input[type="file"] { font: inherit; max-width: 100%; }
+/* Chosen files are listed below the input, so its own "No file chosen" text is hidden. */
+.field input[type="file"] { font: inherit; max-width: 100%; color: transparent; }
+.field input[type="file"]::file-selector-button { font: 600 1rem var(--body); color: var(--pine); background: var(--frost); border: 1.5px solid #7d9692; border-radius: 6px; padding: .4rem .9rem; cursor: pointer; }
 .field-hint { font-size: .92rem; color: var(--ink-soft); }
 .field-error { font-size: .92rem; color: var(--berry-deep); font-weight: 600; }
 .check { display: flex; gap: .6rem; align-items: flex-start; }

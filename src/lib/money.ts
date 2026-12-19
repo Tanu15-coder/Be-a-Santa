@@ -1,12 +1,16 @@
-const rupees = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+const format = (fractionDigits: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+const wholeRupees = format(0);
+const withPaise = format(2);
 
+/** ₹1,200 for whole rupees, ₹250.50 otherwise. */
 export function formatPaise(paise: number): string {
-  return rupees.format(paise / 100);
+  return (paise % 100 === 0 ? wholeRupees : withPaise).format(paise / 100);
 }
 
 /** Turns what a person typed ("1,200", "₹499.50") into whole paise, or null if it isn't an amount. */
