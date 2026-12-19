@@ -1,40 +1,30 @@
-import { useEffect, useState } from "react";
-import type { Schema } from "../amplify/data/resource";
-import { generateClient } from "aws-amplify/data";
+import { createBrowserRouter, Link, RouterProvider, type RouteObject } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthProvider";
+import { PageHeader } from "./components/ui";
+import { AppShell } from "./layout/AppShell";
 
-const client = generateClient<Schema>();
+// Each src/pages/<folder>/routes.tsx default-exports its own routes, so nobody has to edit this file.
+const modules = import.meta.glob<{ default: RouteObject[] }>("./pages/*/routes.tsx", { eager: true });
 
-function App() {
-  const [todos, setTodos] = useState<Array<Schema["Todo"]["type"]>>([]);
-
-  useEffect(() => {
-    client.models.Todo.observeQuery().subscribe({
-      next: (data) => setTodos([...data.items]),
-    });
-  }, []);
-
-  function createTodo() {
-    client.models.Todo.create({ content: window.prompt("Todo content") });
-  }
-
+function NotFound() {
   return (
-    <main>
-      <h1>My todos</h1>
-      <button onClick={createTodo}>+ new</button>
-      <ul>
-        {todos.map((todo) => (
-          <li key={todo.id}>{todo.content}</li>
-        ))}
-      </ul>
-      <div>
-        🥳 App successfully hosted. Try creating a new todo.
-        <br />
-        <a href="https://docs.amplify.aws/react/start/quickstart/#make-frontend-updates">
-          Review next step of this tutorial.
-        </a>
-      </div>
-    </main>
+    <PageHeader title="This page isn't here yet">
+      Check the address, or <Link to="/">go to the home page</Link>.
+    </PageHeader>
   );
 }
 
-export default App;
+const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    children: [...Object.values(modules).flatMap((m) => m.default), { path: "*", element: <NotFound /> }],
+  },
+]);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
+}
