@@ -1,7 +1,10 @@
 # Be a Santa
 
 A donation portal for India: an NGO posts one priced need, a donor funds it, and a photo proves it arrived.
-Entry for Winter Hacks. Submission is due Sunday 20 December 2026, 10 PM IST. Feature freeze is 6 PM.
+Entry for Winter Hacks. We submit by 10:30 PM IST on Sunday 20 December 2026. Features freeze at 6:30 PM.
+
+**Today is the core loop only:** sign-up, NGO approval, posting, feed, giving, release, Santa Fund payout, delivery proof. Not being
+built: the 26th close, org certificates, the Textract bill check and the proof-overdue block.
 
 Read the relevant part of these before building a feature:
 
