@@ -12,7 +12,7 @@ import { BENEFICIARY_GROUP_LABEL } from "../ngo/labels";
 import { hasStory, rowToWish } from "./helpers";
 import { WishCard } from "./parts";
 
-const unique = (values: (string | undefined)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
+const unique = (values: (string | undefined)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
 export function Wishes() {
   const { data, error, reload } = useLoad(() => backend.getWishFeed());
@@ -66,7 +66,7 @@ export function Wishes() {
             </select>
           </label>
           <fieldset className="pub-filter-amount">
-            <legend>Still needed</legend>
+            <legend>Wish needs</legend>
             <select aria-label="Up to or at least" value={direction} onChange={(e) => setDirection(e.target.value as "under" | "over")}>
               <option value="under">Up to</option>
               <option value="over">At least</option>
