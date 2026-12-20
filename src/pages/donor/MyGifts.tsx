@@ -36,7 +36,7 @@ export function MyGifts() {
 
   return (
     <>
-      <PageHeader title={`${user?.name ?? "Your"}'s gifts`} action={<Link className="button" to="/wishes">Fulfil another wish</Link>}>
+      <PageHeader tone="berry" title={`${user?.name ?? "Your"}'s gifts`} action={<Link className="button pub-button-gold" to="/wishes">Fulfil another wish</Link>}>
         Every gift, where it is now, and the delivery photo once it arrives.
       </PageHeader>
 

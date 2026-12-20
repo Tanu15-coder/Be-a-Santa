@@ -16,7 +16,7 @@ export function SantaFund() {
 
   return (
     <>
-      <PageHeader title="Santa Fund">Don't know whom to help? Give here, and every day the fund fully pays for the NGO needs that are least met.</PageHeader>
+      <PageHeader title="Santa Fund" tone="pine">Don't know whom to help? Give here, and every day the fund fully pays for the NGO needs that are least met.</PageHeader>
       {error && <Notice tone="bad">{error}</Notice>}
       {!data && !error && <Loading />}
 

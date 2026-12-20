@@ -22,27 +22,32 @@ export function Ngos() {
 
   return (
     <>
-      <PageHeader title="NGOs">Every organization here was checked by our team before it could post.</PageHeader>
-      <form className="pub-filters" aria-label="Filter NGOs" onSubmit={(e) => e.preventDefault()}>
-        <label>
-          Who they care for
-          <select value={type} onChange={(e) => setType(e.target.value as NgoType | "")}>
-            <option value="">Everyone</option>
-            {Object.entries(NGO_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          City
-          <select value={city} onChange={(e) => setCity(e.target.value)}>
-            <option value="">Any city</option>
-            {cities.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={only80G} onChange={(e) => setOnly80G(e.target.checked)} />
-          Gives 80G tax receipts
-        </label>
-      </form>
+      <PageHeader title="NGOs" tone="pine"
+        extra={
+        <form className="pub-filters" aria-label="Filter NGOs" onSubmit={(e) => e.preventDefault()}>
+          <label>
+            Who they care for
+            <select value={type} onChange={(e) => setType(e.target.value as NgoType | "")}>
+              <option value="">Everyone</option>
+              {Object.entries(NGO_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label>
+            City
+            <select value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="">Any city</option>
+              {cities.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={only80G} onChange={(e) => setOnly80G(e.target.checked)} />
+            Gives 80G tax receipts
+          </label>
+        </form>
+        }
+      >
+        Every organization here was checked by our team before it could post.
+      </PageHeader>
 
       {error && <Notice tone="bad">{error}</Notice>}
       {!data && !error && <Loading />}

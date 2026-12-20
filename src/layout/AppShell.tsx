@@ -67,6 +67,23 @@ export function AppShell() {
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
+      <footer className="site-footer">
+        <div className="knit" aria-hidden="true" />
+        <div className="site-footer-inner">
+          <div>
+            <p className="brand">Be a Santa</p>
+            <p>Fund one real need of an NGO or a person in its care, and see proof that it arrived.</p>
+          </div>
+          <nav aria-label="Footer">
+            <Link to="/wishes">Wishes</Link>
+            <Link to="/leaderboard">Leaderboard</Link>
+            <Link to="/signup">Post needs for an NGO</Link>
+            <Link to="/ngos">NGOs</Link>
+            <Link to="/santa-fund">Santa Fund</Link>
+            {!user && <Link to="/login">Log in</Link>}
+          </nav>
+        </div>
+      </footer>
     </>
   );
 }

@@ -29,6 +29,19 @@ export const ITEM_LABEL: Record<ItemKeyword, string> = {
   Other: "Other",
 };
 
+/** Item illustrations from the Figma design, in public/items/, and the card colour behind each. */
+export const ITEM_ART: Record<ItemKeyword, { src: string; tone: "berry" | "pine" | "gold" }> = {
+  Blanket: { src: "/items/blanket.png", tone: "gold" },
+  Jacket: { src: "/items/jacket.png", tone: "pine" },
+  Sweater: { src: "/items/sweater.png", tone: "gold" },
+  Shoes: { src: "/items/shoes.png", tone: "pine" },
+  Book: { src: "/items/book.png", tone: "gold" },
+  Toy: { src: "/items/toy.png", tone: "gold" },
+  Food: { src: "/items/sack.png", tone: "gold" },
+  Bag: { src: "/items/bag.png", tone: "gold" },
+  Other: { src: "/items/kit.png", tone: "pine" },
+};
+
 /** The day the app treats as today: the admin's demo date when set. */
 export function useToday(): string {
   const { data } = useLoad(() => backend.getFundState());

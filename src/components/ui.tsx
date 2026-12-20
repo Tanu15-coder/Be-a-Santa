@@ -4,14 +4,24 @@ import { formatRupees } from "../lib/money";
 import { checkFile, fileAccept, fileHint, type FileRule } from "../lib/rules";
 import type { EntryStatus } from "../types/models";
 
-export function PageHeader({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
-  return (
-    <header className="page-header">
-      <div>
-        <h1>{title}</h1>
-        {children && <p>{children}</p>}
+/** tone puts the header on a full-width coloured band, as on the public pages. */
+export function PageHeader({ title, children, action, tone, extra }: { title: string; children?: ReactNode; action?: ReactNode; tone?: "gold" | "berry" | "pine"; extra?: ReactNode }) {
+  const inner = (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>{title}</h1>
+          {children && <p>{children}</p>}
+        </div>
+        {action}
       </div>
-      {action}
+      {extra}
+    </>
+  );
+  if (!tone) return <header className="page-header-plain">{inner}</header>;
+  return (
+    <header className={`page-band page-band-${tone}`}>
+      <div className="page-band-inner">{inner}</div>
     </header>
   );
 }

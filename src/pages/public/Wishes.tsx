@@ -33,45 +33,50 @@ export function Wishes() {
 
   return (
     <>
-      <PageHeader title="Wishes">Wishes closest to coming true are first.</PageHeader>
-      <form className="pub-filters" aria-label="Filter wishes" onSubmit={(e) => e.preventDefault()}>
-        <label>
-          Who to help
-          <select value={group} onChange={(e) => setGroup(e.target.value as BeneficiaryGroup | "")}>
-            <option value="">Everyone</option>
-            {BENEFICIARY_GROUPS.map((g) => <option key={g} value={g}>{BENEFICIARY_GROUP_LABEL[g]}</option>)}
-          </select>
-        </label>
-        <label>
-          Age group
-          <select value={age} onChange={(e) => setAge(e.target.value)}>
-            <option value="">Any age</option>
-            {unique((data ?? []).map((r) => r.ageGroup)).map((a) => <option key={a}>{a}</option>)}
-          </select>
-        </label>
-        <label>
-          City
-          <select value={city} onChange={(e) => setCity(e.target.value)}>
-            <option value="">Any city</option>
-            {unique((data ?? []).map((r) => r.ngoCity)).map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <fieldset className="pub-filter-amount">
-          <legend>Still needed</legend>
-          <select aria-label="Up to or at least" value={direction} onChange={(e) => setDirection(e.target.value as "under" | "over")}>
-            <option value="under">Up to</option>
-            <option value="over">At least</option>
-          </select>
-          <input
-            aria-label="Amount in rupees" inputMode="decimal" placeholder="₹ any amount"
-            value={amount} onChange={(e) => setAmount(e.target.value)}
-          />
-        </fieldset>
-        <label className="check">
-          <input type="checkbox" checked={video} onChange={(e) => setVideo(e.target.checked)} />
-          Has a video story
-        </label>
-      </form>
+      <PageHeader title="Wishes" tone="gold"
+        extra={
+        <form className="pub-filters" aria-label="Filter wishes" onSubmit={(e) => e.preventDefault()}>
+          <label>
+            Who to help
+            <select value={group} onChange={(e) => setGroup(e.target.value as BeneficiaryGroup | "")}>
+              <option value="">Everyone</option>
+              {BENEFICIARY_GROUPS.map((g) => <option key={g} value={g}>{BENEFICIARY_GROUP_LABEL[g]}</option>)}
+            </select>
+          </label>
+          <label>
+            Age group
+            <select value={age} onChange={(e) => setAge(e.target.value)}>
+              <option value="">Any age</option>
+              {unique((data ?? []).map((r) => r.ageGroup)).map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </label>
+          <label>
+            City
+            <select value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="">Any city</option>
+              {unique((data ?? []).map((r) => r.ngoCity)).map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <fieldset className="pub-filter-amount">
+            <legend>Still needed</legend>
+            <select aria-label="Up to or at least" value={direction} onChange={(e) => setDirection(e.target.value as "under" | "over")}>
+              <option value="under">Up to</option>
+              <option value="over">At least</option>
+            </select>
+            <input
+              aria-label="Amount in rupees" inputMode="decimal" placeholder="₹ any amount"
+              value={amount} onChange={(e) => setAmount(e.target.value)}
+            />
+          </fieldset>
+          <label className="check">
+            <input type="checkbox" checked={video} onChange={(e) => setVideo(e.target.checked)} />
+            Has a video story
+          </label>
+        </form>
+        }
+      >
+        Wishes closest to coming true are first.
+      </PageHeader>
 
       {error && <Notice tone="bad">{error}</Notice>}
       {!data && !error && <Loading />}

@@ -8,7 +8,7 @@ import { formatDay } from "../../lib/dates";
 import { donationProblem, MIN_DONATION_PAISE } from "../../lib/funding";
 import { formatRupees, parseRupees } from "../../lib/money";
 import { isOpen, remainingPaise } from "../../lib/scores";
-import { ITEM_ICON, type WishLike } from "./helpers";
+import { ITEM_ART, type WishLike } from "./helpers";
 import type { Entry, ItemKeyword } from "../../types/models";
 
 // Components shared by the public pages and My gifts.
@@ -31,8 +31,8 @@ export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false }: { mediaK
   if (url && mediaKey && isVideo(mediaKey)) return <video className={className} src={url} controls aria-label={alt} />;
   if (url) return <img className={className} src={url} alt={alt} />;
   return (
-    <div className={`${className} pub-photo-empty`} role="img" aria-label={alt}>
-      <span aria-hidden="true">{ITEM_ICON[itemKeyword]}</span>
+    <div className={`${className} pub-photo-empty pub-tone-${ITEM_ART[itemKeyword].tone}`} role="img" aria-label={alt}>
+      <img src={ITEM_ART[itemKeyword].src} alt="" />
       {mediaKey && isVideo(mediaKey) && <small>Video story</small>}
     </div>
   );
