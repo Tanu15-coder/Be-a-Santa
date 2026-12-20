@@ -100,14 +100,20 @@ async function asVisitor(): Promise<{ authMode: "userPool" | "apiKey" }> {
   return { authMode: tokens ? "userPool" : "apiKey" };
 }
 
+/** What visitors and donors may read: everything except pan and docCheck, which the API refuses them. */
+const PUBLIC_NGO_FIELDS = [
+  "id", "owner", "name", "type", "city", "address", "regNumber", "darpanId", "contactPhone", "has80G", "childrenCount",
+  "elderlyCount", "otherCount", "about", "docKeys", "introMediaKeys", "status", "demandsCompleted", "demandsTotal",
+] as const;
+
 async function approvedNgos(): Promise<Ngo[]> {
   const mode = await asVisitor();
-  const rows = await everyPage((page) => client.models.Ngo.listNgoByStatus({ status: "Approved" }, { ...page, ...mode }));
+  const rows = await everyPage((page) => client.models.Ngo.listNgoByStatus({ status: "Approved" }, { ...page, ...mode, selectionSet: PUBLIC_NGO_FIELDS }));
   return rows.map(toNgo);
 }
 
 async function approvedNgo(id: string): Promise<Ngo | null> {
-  const row = await askOptional(client.models.Ngo.get({ id }, await asVisitor()));
+  const row = await askOptional(client.models.Ngo.get({ id }, { ...(await asVisitor()), selectionSet: PUBLIC_NGO_FIELDS }));
   const ngo = row && toNgo(row);
   return ngo?.status === "Approved" ? ngo : null;
 }

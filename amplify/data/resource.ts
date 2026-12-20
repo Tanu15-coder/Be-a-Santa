@@ -43,7 +43,8 @@ const schema = a
         address: a.string().required(),
         regNumber: a.string().required(),
         darpanId: a.string(),
-        pan: a.string(),
+        // Private: the NGO itself and admins only. Public pages must not select it (see PUBLIC_NGO_FIELDS).
+        pan: a.string().authorization((allow) => [allow.owner().to(["create", "read", "update"]), allow.group("Admin").to(["read"])]),
         contactPhone: a.string().required(),
         has80G: a.boolean().default(false),
         childrenCount: a.integer().default(0),
@@ -63,10 +64,8 @@ const schema = a
           .integer()
           .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
         // Textract's reading of docKeys compared with the typed details (JSON text, see src/lib/docCheck.ts).
-        // Written only by santa-api. Readable like the counters so the default selection set never fails.
-        docCheck: a
-          .string()
-          .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
+        // Written only by santa-api. Private like pan, which it repeats.
+        docCheck: a.string().authorization((allow) => [allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
       })
       .secondaryIndexes((index) => [index("status"), index("owner")])
       .authorization((allow) => [
