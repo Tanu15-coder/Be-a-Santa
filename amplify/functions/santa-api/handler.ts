@@ -36,7 +36,9 @@ const T = {
 };
 
 type Args = Record<string, unknown>;
-type Event = AppSyncResolverEvent<Args> | { source?: string; "detail-type"?: string };
+/** Amplify sends the operation name at the top level, not under info as a plain AppSync Lambda resolver does. */
+type ApiEvent = AppSyncResolverEvent<Args> & { fieldName: string };
+type Event = ApiEvent | { source?: string; "detail-type"?: string };
 
 const now = () => new Date().toISOString();
 /** The fields Amplify Data expects on every row it reads. */
@@ -401,9 +403,9 @@ async function getWishFeed(event: AppSyncResolverEvent<Args>) {
 
 export const handler = async (event: Event) => {
   // The daily EventBridge schedule has no GraphQL field: it is the Santa Fund payout.
-  if (!("info" in event)) return runSantaFundPayout(false);
+  if (!("fieldName" in event)) return runSantaFundPayout(false);
 
-  switch (event.info.fieldName) {
+  switch (event.fieldName) {
     case "createEntry": return createEntry(event);
     case "markOrdered": return markOrdered(event);
     case "submitProof": return submitProof(event);
@@ -413,6 +415,6 @@ export const handler = async (event: Event) => {
     case "runSantaFundPayout": return runSantaFundPayout(Boolean(event.arguments.force));
     case "getNgoLeaderboard": return getNgoLeaderboard();
     case "getWishFeed": return getWishFeed(event);
-    default: throw new Error(`Unknown operation ${event.info.fieldName}`);
+    default: throw new Error(`Unknown operation ${event.fieldName}`);
   }
 };
