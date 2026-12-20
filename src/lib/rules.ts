@@ -39,9 +39,10 @@ export function countOpenDemands(entries: Entry[]): number {
 
 /** Why this NGO can't post right now, or null if it can. */
 export function postingBlock(ngo: Ngo, entries: Entry[], kind: EntryKind): string | null {
-  if (ngo.status === "Pending") return "You can post once an admin approves your registration.";
   if (ngo.status === "Rejected") return "You can't post because your registration was not approved.";
   if (ngo.status === "Suspended") return "Posting is paused because your account is suspended.";
+  // A new registration has no status until an admin sets one, so anything not Approved counts as Pending.
+  if (ngo.status !== "Approved") return "You can post once an admin approves your registration.";
   if (kind === "Demand" && countOpenDemands(entries) >= MAX_OPEN_DEMANDS) {
     return `You already have ${MAX_OPEN_DEMANDS} open demands. You can post another when one is fully funded.`;
   }

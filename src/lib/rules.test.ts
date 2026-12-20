@@ -39,6 +39,7 @@ describe("posting rules", () => {
     expect(postingBlock({ ...ngo, status: "Pending" }, [], "Wish")).toBeTruthy();
     expect(postingBlock({ ...ngo, status: "Suspended" }, [], "Wish")).toBeTruthy();
     expect(postingBlock({ ...ngo, status: "Rejected" }, [], "Wish")).toBeTruthy();
+    expect(postingBlock({ ...ngo, status: undefined } as unknown as Ngo, [], "Wish")).toMatch(/admin approves/);
   });
   it("caps amounts at the exact limit", () => {
     expect(amountProblem("Wish", 5_000_00)).toBeNull();

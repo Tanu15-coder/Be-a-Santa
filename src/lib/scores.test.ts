@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Entry } from "../types/models";
 import { applyDonation, donationProblem, fundedFields } from "./funding";
 import { payoutDue, planPayout } from "./payout";
+import { proofCheck } from "./proof";
 import { rankDemands, rankWishes } from "./scores";
 import { buildSeed } from "./seed";
 
@@ -120,5 +121,14 @@ describe("seed data", () => {
       expect(e.amountAskedPaise).toBeLessThanOrEqual(e.kind === "Wish" ? 5_000_00 : 50_000_00);
     }
     expect(seed.ledger.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(seed.fund.balancePaise);
+  });
+});
+
+describe("delivery proof", () => {
+  it("matches Rekognition labels to the item keyword, ignoring case", () => {
+    expect(proofCheck("Blanket", ["Indoors", "quilt"], "proof/a.jpg")).toBe("Match");
+    expect(proofCheck("Blanket", ["Chair", "Furniture"], "proof/a.jpg")).toBe("Mismatch");
+    expect(proofCheck("Other", ["Pillow"], "proof/a.jpg")).toBe("Manual");
+    expect(proofCheck("Shoes", [], "proof/a.mp4")).toBe("Manual");
   });
 });
