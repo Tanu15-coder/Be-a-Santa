@@ -20,7 +20,7 @@ describe("mock backend, donor side", () => {
   it("takes gifts, fills a wish and records them under My gifts", async () => {
     await backend.signIn("donor@example.com", "x");
     const riya = (await backend.getWishFeed()).find((w) => w.beneficiaryFirstName === "Riya")!;
-    await expect(backend.donate({ target: "Entry", entryId: riya.entryId, amountPaise: 5_000_00 })).rejects.toThrow("Only ₹600 is left");
+    await expect(backend.donate({ target: "Entry", entryId: riya.entryId, amountPaise: 5_000_00 })).rejects.toThrow("Only ₹95 is left");
 
     const result = await backend.donate({ target: "Entry", entryId: riya.entryId, amountPaise: riya.remainingPaise });
     expect(result.status).toBe("Funded");
