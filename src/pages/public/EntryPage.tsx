@@ -75,7 +75,7 @@ function EntryView({ id }: { id: string }) {
             <section className="need-story" aria-label="Story">
               {entry.mediaKey && <EntryPhoto big mediaKey={entry.mediaKey} itemKeyword={entry.itemKeyword} alt={isWish ? `${entry.beneficiaryFirstName}'s photo` : entry.item} />}
               {entry.story && <p>{entry.story}</p>}
-              {entry.videoKey && <EntryPhoto big mediaKey={entry.videoKey} itemKeyword={entry.itemKeyword} alt={`${entry.beneficiaryFirstName}'s video story`} />}
+              {entry.videoKey && <EntryPhoto big optional mediaKey={entry.videoKey} itemKeyword={entry.itemKeyword} alt={`${entry.beneficiaryFirstName}'s video story`} />}
             </section>
           )}
         </div>

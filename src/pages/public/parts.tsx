@@ -18,7 +18,8 @@ import { isDelivered, ITEM_TONE, type WishLike } from "./helpers";
 
 const isVideo = (key: string) => /\.mp4$/i.test(key);
 
-export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false }: { mediaKey?: string; itemKeyword: ItemKeyword; alt: string; big?: boolean }) {
+/** optional leaves the space empty when the file is missing, instead of drawing the item. */
+export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false, optional = false }: { mediaKey?: string; itemKeyword: ItemKeyword; alt: string; big?: boolean; optional?: boolean }) {
   const [loaded, setLoaded] = useState<{ key: string; url: string | null }>();
   useEffect(() => {
     let current = true;
@@ -32,6 +33,7 @@ export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false }: { mediaK
   const className = `pub-photo${big ? " pub-photo-big" : ""}`;
   if (url && mediaKey && isVideo(mediaKey)) return <video className={className} src={url} controls aria-label={alt} />;
   if (url) return <img className={className} src={url} alt={alt} />;
+  if (optional) return null;
   return (
     <div className={`${className} pub-photo-empty ${ITEM_TONE[itemKeyword]}`} role="img" aria-label={alt}>
       <ItemArt keyword={itemKeyword} />
@@ -47,7 +49,7 @@ export function WishCard({ wish }: { wish: WishLike }) {
     <article className={`need-card ${ITEM_TONE[wish.itemKeyword]}`}>
       <div className="need-card-art">
         <ItemArt keyword={wish.itemKeyword} />
-        {wish.videoKey && <span className="story-badge">Video</span>}
+        {wish.mediaKey && <span className="story-badge">Story</span>}
       </div>
       <div className="need-card-words">
         <p className="need-card-who">{name}{wish.ageGroup && `, ${wish.ageGroup}`}</p>

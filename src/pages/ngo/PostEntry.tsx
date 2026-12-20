@@ -192,7 +192,7 @@ function EntryForm({ kind, ngo }: { kind: EntryKind; ngo: Ngo }) {
               itemKeyword: form.itemKeyword,
               beneficiaryFirstName: isWish ? form.firstName.trim() || "First name" : "For everyone",
               ageGroup: isWish ? form.ageGroup : undefined,
-              videoKey: isWish && video.length ? video[0].name : undefined,
+              mediaKey: isWish && photo.length ? photo[0].name : undefined,
               amountAskedPaise: total,
               amountRaisedPaise: 0,
             }}

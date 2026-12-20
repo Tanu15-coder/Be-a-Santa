@@ -36,7 +36,7 @@ export function needName(e: Pick<Entry, "kind" | "item" | "quantity" | "benefici
 
 export type WishLike = Pick<
   WishFeedRow,
-  "ngoName" | "ngoCity" | "item" | "itemKeyword" | "beneficiaryFirstName" | "ageGroup" | "story" | "mediaKey" | "videoKey" | "amountAskedPaise" | "amountRaisedPaise"
+  "ngoName" | "ngoCity" | "item" | "itemKeyword" | "beneficiaryFirstName" | "ageGroup" | "story" | "mediaKey" | "amountAskedPaise" | "amountRaisedPaise"
 > & { id: string };
 
 export const rowToWish = (r: WishFeedRow): WishLike => ({ ...r, id: r.entryId });
