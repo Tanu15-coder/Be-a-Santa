@@ -96,7 +96,9 @@ const schema = a
         deliveredAt: a.string(),
       })
       .secondaryIndexes((index) => [index("ngoId"), index("status")])
-      // Created only through createEntry; Admin can update (to clear a flag).
+      // The generated createEntry would clash with the custom one below, which is the only way to create an entry.
+      .disableOperations(["create", "delete"])
+      // Admin can update (to clear a flag).
       .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.group("Admin").to(["read", "update"])]),
 
     Donation: a
