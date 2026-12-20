@@ -1,82 +1,141 @@
+import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { Loading, Notice, PageHeader } from "../../components/ui";
+import { Empty, Loading, Notice, Ribbon, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
+import { Stitched } from "../../components/winter/Decor";
+import { countPhrase } from "../../components/words";
 import { backend } from "../../lib/backend";
-import { todayIST } from "../../lib/dates";
+import { currentDay } from "../../lib/dates";
 import { countOpenDemands, MAX_OPEN_DEMANDS, postingBlock } from "../../lib/rules";
+import { isOpen } from "../../lib/scores";
 import type { Entry, Ngo } from "../../types/models";
-import { EntryCard } from "./EntryCard";
+import { needName } from "../public/helpers";
+import { NeedsTable } from "./NeedsTable";
+import { taskDue } from "./labels";
+import { ProofOutcome, TaskCard } from "./TaskCard";
 
 async function loadDashboard() {
   const [ngo, entries, fund] = await Promise.all([backend.getMyNgo(), backend.listMyEntries(), backend.getFundState()]);
-  return { ngo, entries, today: fund.simulatedToday ?? todayIST() };
+  return { ngo, entries, today: currentDay(fund) };
 }
 
-const SECTIONS: { title: string; empty?: string; statuses: Entry["status"][] }[] = [
-  { title: "Needs your action", statuses: ["Flagged", "Funded", "Ordered"] },
-  { title: "Collecting gifts", empty: "Nothing is open right now. Post a demand or a wish to start.", statuses: ["PartlyFunded", "Open"] },
-  { title: "Finished", statuses: ["Delivered", "Closed", "Cancelled"] },
-];
+const needsNgo = (entry: Entry) => entry.status === "Funded" || entry.status === "Ordered";
+
+function headline(ngo: Ngo, waiting: number): string {
+  if (waiting === 0 && ngo.status === "Rejected") return "Your registration wasn't approved";
+  if (waiting === 0 && ngo.status === "Suspended") return "Your account is suspended";
+  if (waiting === 0 && ngo.status !== "Approved") return "We're checking your documents";
+  return countPhrase(waiting, "thing needs you", "things need you", "Nothing needs you right now");
+}
 
 export function Dashboard() {
   const { data, error, reload } = useLoad(loadDashboard);
+  const [checked, setChecked] = useState<string[]>([]);
   const posted = (useLocation().state as { posted?: string } | null)?.posted;
 
-  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading />;
+  if (!data) return error ? <Trouble message={error} onRetry={reload} /> : <Loading />;
   const { ngo, entries, today } = data;
   if (!ngo) return <Navigate to="/ngo/register" replace />;
 
   const canPost = !postingBlock(ngo, entries, "Wish");
-  const demandBlock = postingBlock(ngo, entries, "Demand");
+  const canPostDemand = !postingBlock(ngo, entries, "Demand");
+  const tasks = entries
+    .filter((e) => needsNgo(e) || checked.includes(e.id))
+    .sort((a, b) => (taskDue(a) ?? "9999").localeCompare(taskDue(b) ?? "9999"));
+  const flagged = entries.filter((e) => e.status === "Flagged" && !checked.includes(e.id));
+  const waiting = entries.filter(needsNgo).length;
 
   return (
-    <div className="stack">
-      <PageHeader
-        title={ngo.name}
-        action={
-          canPost && (
-            <div className="row">
-              {!demandBlock && <Link className="button button-quiet" to="/ngo/new">Post a demand</Link>}
-              <Link className="button" to="/ngo/new?kind=Wish">Post a wish</Link>
-            </div>
-          )
-        }
-      >
-        {countOpenDemands(entries)} of {MAX_OPEN_DEMANDS} open demands used. Wishes have no limit.
-      </PageHeader>
-      {error && <Notice tone="bad">{error}</Notice>}
+    <>
+      <header className="page-header">
+        <div>
+          <p className="kicker">{ngo.name}</p>
+          <h1>{headline(ngo, waiting)}</h1>
+        </div>
+        {canPost && (
+          <div className="row">
+            <Link className="button" to="/ngo/new?kind=Wish">Post a wish</Link>
+            {canPostDemand && <Link className="button button-quiet" to="/ngo/new">Post a demand</Link>}
+          </div>
+        )}
+      </header>
+      {error && <Trouble message={error} onRetry={reload} />}
       {posted && <Notice tone="good">{posted} is posted. Donors can give to it now.</Notice>}
       <StatusNotice ngo={ngo} />
-      {SECTIONS.map(({ title, empty, statuses }) => {
-        const shown = entries
-          .filter((e) => statuses.includes(e.status))
-          .sort((a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status));
-        if (!shown.length && (!empty || !canPost)) return null;
-        return (
-          <section key={title} className="stack">
-            <h2>{title}</h2>
-            {shown.length ? shown.map((e) => <EntryCard key={e.id} entry={e} today={today} onChange={reload} />) : <p className="soft">{empty}</p>}
-          </section>
-        );
-      })}
-    </div>
+
+      {tasks.length > 0 && (
+        <section className="stack" aria-label="To do">
+          {tasks.map((entry) => (
+            <TaskCard key={entry.id} entry={entry} today={today} onChange={reload} onChecked={(id) => setChecked((ids) => [...ids, id])} />
+          ))}
+        </section>
+      )}
+
+      {flagged.length > 0 && (
+        <section className="stack" aria-labelledby="checking">
+          <Stitched id="checking">With our team</Stitched>
+          {flagged.map((entry) => (
+            <article key={entry.id} className="task">
+              <h3>{needName(entry)}</h3>
+              <ProofOutcome entry={entry} />
+            </article>
+          ))}
+        </section>
+      )}
+
+      {(canPost || entries.length > 0) && <Slots entries={entries} canPost={canPostDemand} />}
+
+      {entries.length > 0 ? (
+        <section className="stack" aria-labelledby="needs">
+          <Stitched id="needs">Everything you've posted</Stitched>
+          <NeedsTable entries={entries} />
+        </section>
+      ) : (
+        canPost && <Empty title="Nothing posted yet">Post a demand or a wish to start.</Empty>
+      )}
+    </>
+  );
+}
+
+function Slots({ entries, canPost }: { entries: Entry[]; canPost: boolean }) {
+  const open = entries.filter((e) => e.kind === "Demand" && isOpen(e));
+  const free = Math.max(0, MAX_OPEN_DEMANDS - countOpenDemands(entries));
+  return (
+    <section className="stack" aria-labelledby="slots">
+      <div>
+        <Stitched id="slots">{`${countOpenDemands(entries)} of ${MAX_OPEN_DEMANDS} demands open`}</Stitched>
+        <p className="soft slots-note">A slot frees up when a demand is fully funded. Wishes have no limit.</p>
+      </div>
+      <ul className="slots">
+        {open.map((entry) => (
+          <li key={entry.id} className="slot">
+            <h3>{needName(entry)}</h3>
+            <Ribbon raisedPaise={entry.amountRaisedPaise} askedPaise={entry.amountAskedPaise} />
+          </li>
+        ))}
+        {Array.from({ length: free }, (_, i) => (
+          <li key={i} className="slot slot-free">
+            <p>Free slot</p>
+            {canPost && <Link to="/ngo/new">Post a demand</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 function StatusNotice({ ngo }: { ngo: Ngo }) {
-  if (ngo.status === "Pending") {
-    return (
-      <Notice tone="warn" title="Waiting for approval">
-        An admin is checking your documents. You can post once they approve. Until then you can{" "}
-        <Link to="/ngo/profile">update your profile</Link>.
-      </Notice>
-    );
-  }
+  if (ngo.status === "Approved") return null;
   if (ngo.status === "Suspended") {
-    return <Notice tone="bad" title="Your account is suspended">You can't post new needs. Existing entries stay visible to you here.</Notice>;
+    return <Notice tone="bad" title="Your account is suspended">You can't post new needs. Everything you've already posted is still here.</Notice>;
   }
   if (ngo.status === "Rejected") {
     return <Notice tone="bad" title="Your registration was not approved">You can't post needs with this account.</Notice>;
   }
-  return null;
+  return (
+    <Notice tone="warn" title="Waiting for approval">
+      An admin is checking your documents. You can post once they approve. Until then you can{" "}
+      <Link to="/ngo/profile">update your profile</Link>.
+    </Notice>
+  );
 }

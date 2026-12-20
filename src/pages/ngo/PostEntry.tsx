@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Field, FilePicker, Loading, Notice, PageHeader } from "../../components/ui";
+import { Field, FilePicker, Loading, Notice, PageHeader, Trouble } from "../../components/ui";
 import { useAction, useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { formatRupees, parseRupees } from "../../lib/money";
 import { amountProblem, countOpenDemands, isWebLink, MAX_DEMAND_PAISE, MAX_OPEN_DEMANDS, MAX_WISH_PAISE, postingBlock } from "../../lib/rules";
-import { ITEM_KEYWORDS, type EntryKind, type ItemKeyword } from "../../types/models";
+import { ITEM_KEYWORDS, type EntryKind, type ItemKeyword, type Ngo } from "../../types/models";
+import { WishCard } from "../public/parts";
 import { AGE_GROUPS } from "./labels";
 
 async function loadPosting() {
@@ -16,20 +17,20 @@ async function loadPosting() {
 export function PostEntry() {
   const [params, setParams] = useSearchParams();
   const kind: EntryKind = params.get("kind") === "Wish" ? "Wish" : "Demand";
-  const { data, error } = useLoad(loadPosting);
-  if (!data) return error ? <Notice tone="bad">{error}</Notice> : <Loading />;
+  const { data, error, reload } = useLoad(loadPosting);
+  if (!data) return error ? <Trouble message={error} onRetry={reload} /> : <Loading />;
   if (!data.ngo) return <Navigate to="/ngo/register" replace />;
 
   const block = postingBlock(data.ngo, data.entries, kind);
   const isWish = kind === "Wish";
   return (
-    <div className="narrow">
+    <>
       <PageHeader title={isWish ? "Post a wish" : "Post a demand"}>
         {isWish
           ? `One thing one person needs or dreams of, up to ${formatRupees(MAX_WISH_PAISE)}.`
           : `One item your whole organization needs, up to ${formatRupees(MAX_DEMAND_PAISE)}.`}
       </PageHeader>
-      <div className="choices">
+      <div className="choices narrow">
         {(["Demand", "Wish"] as const).map((option) => (
           <label key={option} className="choice">
             <input type="radio" name="kind" checked={kind === option} onChange={() => setParams({ kind: option }, { replace: true })} />
@@ -38,12 +39,12 @@ export function PostEntry() {
           </label>
         ))}
       </div>
-      {block ? <Notice tone="warn">{block} <Link to="/ngo">Back to your dashboard</Link></Notice> : <EntryForm key={kind} kind={kind} />}
-    </div>
+      {block ? <Notice tone="warn">{block} <Link to="/ngo">Back to your dashboard</Link></Notice> : <EntryForm key={kind} kind={kind} ngo={data.ngo} />}
+    </>
   );
 }
 
-function EntryForm({ kind }: { kind: EntryKind }) {
+function EntryForm({ kind, ngo }: { kind: EntryKind; ngo: Ngo }) {
   const navigate = useNavigate();
   const isWish = kind === "Wish";
   const [form, setForm] = useState({
@@ -53,6 +54,7 @@ function EntryForm({ kind }: { kind: EntryKind }) {
   const [media, setMedia] = useState<File[]>([]);
   const [consent, setConsent] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [left, setLeft] = useState<Partial<Record<keyof typeof form, boolean>>>({});
   const { busy, error, run } = useAction();
 
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
@@ -74,7 +76,8 @@ function EntryForm({ kind }: { kind: EntryKind }) {
         : null,
     priceLink: isWebLink(form.priceLink.trim()) ? null : "Paste the full link to the product, starting with https://",
   };
-  const show = (key: keyof typeof problems) => (checked ? problems[key] : null);
+  const show = (key: keyof typeof problems) => (checked || (left[key] && form[key].trim()) ? problems[key] : null);
+  const leave = (key: keyof typeof problems) => () => setLeft((l) => ({ ...l, [key]: true }));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -99,70 +102,92 @@ function EntryForm({ kind }: { kind: EntryKind }) {
   }
 
   return (
-    <form className="form" onSubmit={submit}>
-      {isWish && (
-        <fieldset className="form-section">
-          <legend>Who is it for?</legend>
-          <div className="form-grid">
-            <Field label="First name" hint="First name only.">
-              {(p) => (
-                <input
-                  {...p} required maxLength={30} pattern="\S+" title="First name only, with no spaces"
-                  value={form.firstName} onChange={set("firstName")}
-                />
-              )}
+    <div className="posting">
+      <form className="form" onSubmit={submit}>
+        {isWish && (
+          <fieldset className="form-section">
+            <legend>Who is it for?</legend>
+            <div className="form-grid">
+              <Field label="First name" hint="First name only.">
+                {(p) => (
+                  <input
+                    {...p} required maxLength={30} pattern="\S+" title="First name only, with no spaces"
+                    value={form.firstName} onChange={set("firstName")}
+                  />
+                )}
+              </Field>
+              <Field label="Age group">
+                {(p) => <select {...p} value={form.ageGroup} onChange={set("ageGroup")}>{AGE_GROUPS.map((a) => <option key={a}>{a}</option>)}</select>}
+              </Field>
+            </div>
+            <Field label="Their story" hint="Why this matters to them. Leave out surnames, schools and addresses.">
+              {(p) => <textarea {...p} required maxLength={500} value={form.story} onChange={set("story")} />}
             </Field>
-            <Field label="Age group">
-              {(p) => <select {...p} value={form.ageGroup} onChange={set("ageGroup")}>{AGE_GROUPS.map((a) => <option key={a}>{a}</option>)}</select>}
+            <FilePicker label="Photo or video (optional)" rule="media" files={media} onChange={setMedia} />
+            <label className="check">
+              <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>We have consent, from a guardian if they are under 18, to share this publicly.</span>
+            </label>
+          </fieldset>
+        )}
+
+        <fieldset className="form-section">
+          <legend>What is needed?</legend>
+          <div className="form-grid">
+            <Field label="Item">
+              {(p) => <input {...p} required maxLength={80} placeholder={isWish ? "Science kit" : "Woollen blankets"} value={form.item} onChange={set("item")} />}
+            </Field>
+            <Field label="Category" hint="We look for this in your delivery photo.">
+              {(p) => <select {...p} value={form.itemKeyword} onChange={set("itemKeyword")}>{ITEM_KEYWORDS.map((t) => <option key={t}>{t}</option>)}</select>}
             </Field>
           </div>
-          <Field label="Their story" hint="Why this matters to them. Leave out surnames, schools and addresses.">
-            {(p) => <textarea {...p} required maxLength={500} value={form.story} onChange={set("story")} />}
-          </Field>
-          <FilePicker label="Photo or video (optional)" rule="media" files={media} onChange={setMedia} />
-          <label className="check">
-            <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>We have consent, from a guardian if they are under 18, to share this publicly.</span>
-          </label>
+          <div className="form-grid">
+            <Field label="Quantity" error={show("quantity")}>
+              {(p) => <input {...p} inputMode="numeric" value={form.quantity} onChange={set("quantity")} onBlur={leave("quantity")} />}
+            </Field>
+            <Field label="Price for one (₹)" error={show("unitPrice")}>
+              {(p) => <input {...p} inputMode="decimal" value={form.unitPrice} onChange={set("unitPrice")} onBlur={leave("unitPrice")} />}
+            </Field>
+          </div>
+          {total > 0 && (overCap ? <Notice tone="bad">{overCap}</Notice> : <Notice>You are asking for <b>{formatRupees(total)}</b> in total.</Notice>)}
         </fieldset>
-      )}
 
-      <fieldset className="form-section">
-        <legend>What is needed?</legend>
-        <div className="form-grid">
-          <Field label="Item">
-            {(p) => <input {...p} required maxLength={80} placeholder={isWish ? "Science kit" : "Woollen blankets"} value={form.item} onChange={set("item")} />}
+        <fieldset className="form-section">
+          <legend>Show where the price comes from</legend>
+          <Field label="Product link" error={show("priceLink")}>
+            {(p) => <input {...p} inputMode="url" value={form.priceLink} onChange={set("priceLink")} onBlur={leave("priceLink")} />}
           </Field>
-          <Field label="Category" hint="We look for this in your delivery photo.">
-            {(p) => <select {...p} value={form.itemKeyword} onChange={set("itemKeyword")}>{ITEM_KEYWORDS.map((t) => <option key={t}>{t}</option>)}</select>}
+          <Field label="MRP for one (₹)" error={show("mrp")}>
+            {(p) => <input {...p} inputMode="decimal" value={form.mrp} onChange={set("mrp")} onBlur={leave("mrp")} />}
           </Field>
+        </fieldset>
+
+        {error && <Notice tone="bad">{error}</Notice>}
+        <div className="row">
+          <button className="button" disabled={busy}>{busy ? "Posting…" : `Post ${kind.toLowerCase()}`}</button>
+          <Link to="/ngo">Cancel</Link>
         </div>
-        <div className="form-grid">
-          <Field label="Quantity" error={show("quantity")}>
-            {(p) => <input {...p} inputMode="numeric" value={form.quantity} onChange={set("quantity")} />}
-          </Field>
-          <Field label="Price for one (₹)" error={show("unitPrice")}>
-            {(p) => <input {...p} inputMode="decimal" value={form.unitPrice} onChange={set("unitPrice")} />}
-          </Field>
+      </form>
+      <aside className="posting-preview" aria-label="Preview">
+        <p className="kicker">What donors will see</p>
+        <div {...{ inert: "" }}>
+          <WishCard
+            wish={{
+              id: "preview",
+              ngoName: ngo.name,
+              ngoCity: ngo.city,
+              item: `${!isWish && quantity > 1 ? `${quantity} ` : ""}${form.item.trim() || (isWish ? "Their wish" : "Your item")}`,
+              itemKeyword: form.itemKeyword,
+              beneficiaryFirstName: isWish ? form.firstName.trim() || "First name" : "For everyone",
+              ageGroup: isWish ? form.ageGroup : undefined,
+              mediaKey: isWish && media.length ? media[0].name : undefined,
+              amountAskedPaise: total,
+              amountRaisedPaise: 0,
+            }}
+          />
         </div>
-        {total > 0 && (overCap ? <Notice tone="bad">{overCap}</Notice> : <Notice>You are asking for <b>{formatRupees(total)}</b> in total.</Notice>)}
-      </fieldset>
-
-      <fieldset className="form-section">
-        <legend>Show where the price comes from</legend>
-        <Field label="Product link" error={show("priceLink")}>
-          {(p) => <input {...p} inputMode="url" value={form.priceLink} onChange={set("priceLink")} />}
-        </Field>
-        <Field label="MRP for one (₹)" error={show("mrp")}>
-          {(p) => <input {...p} inputMode="decimal" value={form.mrp} onChange={set("mrp")} />}
-        </Field>
-      </fieldset>
-
-      {error && <Notice tone="bad">{error}</Notice>}
-      <div className="row">
-        <button className="button" disabled={busy}>{busy ? "Posting…" : `Post ${kind.toLowerCase()}`}</button>
-        <Link to="/ngo">Cancel</Link>
-      </div>
-    </form>
+        {isWish && form.story.trim() && <p className="posting-story">{form.story}</p>}
+      </aside>
+    </div>
   );
 }

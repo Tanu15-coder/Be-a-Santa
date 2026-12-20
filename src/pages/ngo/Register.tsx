@@ -1,19 +1,19 @@
 import { Navigate, useNavigate } from "react-router-dom";
-import { Loading, Notice, PageHeader } from "../../components/ui";
+import { Loading, PageHeader, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { NgoForm } from "./NgoForm";
 
 export function Register() {
   const navigate = useNavigate();
-  const { data: ngo, error } = useLoad(backend.getMyNgo);
+  const { data: ngo, error, reload } = useLoad(backend.getMyNgo);
 
-  if (error) return <Notice tone="bad">{error}</Notice>;
+  if (error) return <Trouble message={error} onRetry={reload} />;
   if (ngo === undefined) return <Loading />;
   if (ngo) return <Navigate to="/ngo" replace />;
 
   return (
-    <div className="narrow">
+    <div className="narrow stack">
       <PageHeader title="Register your organization">
         An admin checks your documents before your profile goes live. After that you can post what you need.
       </PageHeader>

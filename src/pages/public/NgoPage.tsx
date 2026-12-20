@@ -1,111 +1,107 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Loading, Notice, Ribbon } from "../../components/ui";
+import { Empty, Loading, Ribbon, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
+import { Stitched } from "../../components/winter/Decor";
+import { House } from "../../components/winter/House";
+import { ItemArt } from "../../components/winter/ItemArt";
 import { backend } from "../../lib/backend";
-import { formatDay } from "../../lib/dates";
 import { formatRupees } from "../../lib/money";
 import { isOpen } from "../../lib/scores";
 import type { Entry } from "../../types/models";
 import { NGO_TYPES } from "../ngo/labels";
-import { entryTitle, peopleLine } from "./helpers";
-import { EntryPhoto, GivePanel, WishCard } from "./parts";
+import { entryPath, isDelivered, ITEM_TONE, needName, peopleLine } from "./helpers";
+import { GivePanel, ProofPhoto, WishCard } from "./parts";
 
 export function NgoPage() {
   const { id = "" } = useParams();
-  // A new id loads afresh.
   return <NgoView key={id} id={id} />;
 }
 
 function NgoView({ id }: { id: string }) {
-  const { data, error } = useLoad(async () => {
+  const { data, error, reload } = useLoad(async () => {
     const [ngo, entries] = await Promise.all([backend.getNgo(id), backend.listPublicEntries()]);
     return { ngo, entries: entries.filter((e) => e.ngoId === id) };
   });
 
-  if (error) return <Notice tone="bad">{error}</Notice>;
-  if (!data) return <Loading />;
+  if (!data) return error ? <Trouble message={error} onRetry={reload} /> : <Loading />;
   const { ngo, entries } = data;
-  if (!ngo) {
-    return (
-      <Notice title="We couldn't find this NGO">
-        <Link to="/ngos">See all NGOs</Link>
-      </Notice>
-    );
-  }
+  if (!ngo) return <Empty title="We couldn't find this NGO"><Link to="/ngos">See all NGOs</Link></Empty>;
 
   const demands = entries.filter((e) => e.kind === "Demand" && isOpen(e));
   const wishes = entries.filter((e) => e.kind === "Wish" && isOpen(e));
-  const delivered = entries.filter((e) => (e.status === "Delivered" || e.status === "Closed") && e.proofKey);
+  const delivered = entries.filter((e) => isDelivered(e) && e.proofKey);
 
   return (
-    <div className="stack pub-ngo">
-      <header className="pub-ngo-head">
-        <p className="pub-kicker">{NGO_TYPES[ngo.type]}, {ngo.city}</p>
-        <div className="tag-head">
+    <>
+      <header className="ngo-top">
+        <div className="ngo-top-words">
+          <p className="kicker">{NGO_TYPES[ngo.type]}, {ngo.city}</p>
           <h1>{ngo.name}</h1>
           {ngo.has80G && <span className="pub-badge">80G tax benefit</span>}
+          {ngo.about && <p>{ngo.about}</p>}
+          <p>Caring for {peopleLine(ngo)}. {ngo.demandsCompleted} of {ngo.demandsTotal} demands completed.</p>
         </div>
-        {ngo.about && <p>{ngo.about}</p>}
-        <p className="soft">
-          Caring for {peopleLine(ngo)} · {ngo.demandsCompleted} of {ngo.demandsTotal} demands completed
-        </p>
+        <House lit={ngo.demandsCompleted} />
       </header>
 
-      <section aria-labelledby="demands" className="stack">
-        <h2 id="demands">Open needs</h2>
+      <section aria-labelledby="demands" className="pub-section">
+        <Stitched id="demands">Needs for everyone</Stitched>
         {demands.length === 0 && <p className="soft">No open needs right now.</p>}
         {demands.map((d) => <DemandRow key={d.id} entry={d} />)}
       </section>
 
-      <section aria-labelledby="wishes" className="stack">
-        <h2 id="wishes">Wishes from {ngo.name}</h2>
-        {wishes.length === 0 && <p className="soft">No open wishes right now.</p>}
-        <div className="pub-grid">
-          {wishes.map((w) => <WishCard key={w.id} wish={w} />)}
-        </div>
+      <section aria-labelledby="wishes" className="pub-section">
+        <Stitched id="wishes">Wishes</Stitched>
+        {wishes.length === 0 ? (
+          <p className="soft">No open wishes right now.</p>
+        ) : (
+          <div className="pub-grid">{wishes.map((w) => <WishCard key={w.id} wish={w} />)}</div>
+        )}
       </section>
 
-      <section aria-labelledby="delivered" className="stack">
-        <h2 id="delivered">Delivered with proof</h2>
-        {delivered.length === 0 && <p className="soft">Nothing delivered yet.</p>}
-        <div className="pub-gallery">
-          {delivered.map((e) => (
-            <figure key={e.id}>
-              <EntryPhoto mediaKey={e.proofKey} itemKeyword={e.itemKeyword} alt={`Delivery photo: ${e.item}`} />
-              <figcaption>
-                <strong>{entryTitle(e)}</strong>
-                {e.kind === "Wish" && <> · {e.item}</>}
-                {e.deliveredAt && <span className="soft"> · {formatDay(e.deliveredAt)}</span>}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+      <section aria-labelledby="delivered" className="pub-section">
+        <Stitched id="delivered">Delivered with proof</Stitched>
+        {delivered.length === 0 ? (
+          <p className="soft">Nothing delivered yet.</p>
+        ) : (
+          <div className="pub-gallery">
+            {delivered.map((e) => (
+              <div key={e.id}>
+                <h3><Link to={entryPath(e)}>{needName(e)}</Link></h3>
+                <ProofPhoto entry={e} />
+              </div>
+            ))}
+          </div>
+        )}
       </section>
-    </div>
+    </>
   );
 }
 
-/** Keeps its own copy after a gift, so the thank-you stays on screen even when the gift fills it. */
 function DemandRow({ entry: loaded }: { entry: Entry }) {
   const [giving, setGiving] = useState(false);
   const [entry, setEntry] = useState(loaded);
   return (
-    <article className="tag">
-      <div className="tag-head">
-        <div>
-          <h3><Link to={`/needs/${entry.id}`}>{entryTitle(entry)}</Link></h3>
-          <p className="tag-meta">
-            {entry.quantity} × {formatRupees(entry.unitPricePaise)} ·{" "}
-            <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">price proof<span className="sr-only"> (opens a new tab)</span></a>
-          </p>
-        </div>
-        <button type="button" className="button button-small" aria-expanded={giving} onClick={() => setGiving(!giving)}>
-          {giving ? "Close" : "Give"}<span className="sr-only"> to {entry.item}</span>
-        </button>
+    <article className="demand-row">
+      <div className={`gift-art ${ITEM_TONE[entry.itemKeyword]}`}><ItemArt keyword={entry.itemKeyword} /></div>
+      <div>
+        <h3><Link to={entryPath(entry)}>{needName(entry)}</Link></h3>
+        <p className="soft">
+          {entry.quantity} × {formatRupees(entry.unitPricePaise)}.{" "}
+          <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">See the product<span className="sr-only"> (opens a new tab)</span></a>
+        </p>
       </div>
+      <button type="button" className={`button button-small ${giving ? "button-quiet" : ""}`} aria-expanded={giving} onClick={() => setGiving(!giving)}>
+        {giving ? "Close" : "Give"}<span className="sr-only"> to {entry.item}</span>
+      </button>
       <Ribbon raisedPaise={entry.amountRaisedPaise} askedPaise={entry.amountAskedPaise} />
-      {giving && <GivePanel target={{ kind: "Entry", entry }} onGiven={(r) => setEntry({ ...entry, amountRaisedPaise: r.amountRaisedPaise ?? entry.amountRaisedPaise, status: r.status ?? entry.status })} />}
+      {giving && (
+        <GivePanel
+          target={{ kind: "Entry", entry }}
+          onGiven={(result) => setEntry({ ...entry, amountRaisedPaise: result.amountRaisedPaise ?? entry.amountRaisedPaise, status: result.status ?? entry.status })}
+        />
+      )}
     </article>
   );
 }

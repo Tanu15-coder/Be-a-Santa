@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Loading, Notice, PageHeader } from "../../components/ui";
+import { Empty, Loading, PageHeader, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
+import { House } from "../../components/winter/House";
+import { countPhrase } from "../../components/words";
 import { backend } from "../../lib/backend";
 import { isOpen } from "../../lib/scores";
 import type { NgoType } from "../../types/models";
@@ -9,7 +11,7 @@ import { NGO_TYPES } from "../ngo/labels";
 import { peopleLine } from "./helpers";
 
 export function Ngos() {
-  const { data, error } = useLoad(async () => {
+  const { data, error, reload } = useLoad(async () => {
     const [ngos, entries] = await Promise.all([backend.listApprovedNgos(), backend.listPublicEntries()]);
     return { ngos, entries };
   });
@@ -19,10 +21,13 @@ export function Ngos() {
 
   const cities = [...new Set((data?.ngos ?? []).map((n) => n.city))].sort();
   const ngos = (data?.ngos ?? []).filter((n) => (!type || n.type === type) && (!city || n.city === city) && (!only80G || n.has80G));
+  const filtered = Boolean(type || city || only80G);
 
   return (
     <>
-      <PageHeader title="NGOs">Every organization here was checked by our team before it could post.</PageHeader>
+      <PageHeader title={data ? countPhrase(data.ngos.length, "NGO you can help", "NGOs you can help", "No NGOs yet") : "NGOs"}>
+        Every organization here was checked by our team before it could post. A window lights up for each demand completed.
+      </PageHeader>
       <form className="pub-filters" aria-label="Filter NGOs" onSubmit={(e) => e.preventDefault()}>
         <label>
           Type
@@ -44,28 +49,32 @@ export function Ngos() {
         </label>
       </form>
 
-      {error && <Notice tone="bad">{error}</Notice>}
+      {error && <Trouble message={error} onRetry={reload} />}
       {!data && !error && <Loading />}
-      {data && ngos.length === 0 && <Notice title="No NGOs match">Try fewer filters.</Notice>}
-      <div className="pub-grid">
-        {ngos.map((ngo) => {
-          const open = data!.entries.filter((e) => e.ngoId === ngo.id && isOpen(e)).length;
-          return (
-            <article key={ngo.id} className="pub-card pub-card-pad">
-              <div className="tag-head">
-                <h3><Link to={`/ngos/${ngo.id}`}>{ngo.name}</Link></h3>
-                {ngo.has80G && <span className="pub-badge">80G</span>}
-              </div>
-              <p className="soft">{NGO_TYPES[ngo.type]}, {ngo.city}</p>
-              <p>{ngo.about}</p>
-              <p className="pub-small">Caring for {peopleLine(ngo)}</p>
-              <p className="pub-small">
-                {ngo.demandsCompleted} of {ngo.demandsTotal} demands completed · {open} open {open === 1 ? "need" : "needs"}
-              </p>
-            </article>
-          );
-        })}
-      </div>
+      {data && ngos.length === 0 && <Empty title={filtered ? "No NGOs match" : "No NGOs yet"}>{filtered ? "Try fewer filters." : "The first ones are being checked."}</Empty>}
+      {data && ngos.length > 0 && (
+        <div className="pub-grid pub-rise">
+          {ngos.map((ngo) => {
+            const open = data.entries.filter((e) => e.ngoId === ngo.id && isOpen(e)).length;
+            return (
+              <article key={ngo.id} className="ngo-card">
+                <House lit={ngo.demandsCompleted} />
+                <div className="ngo-card-words">
+                  <h3><Link to={`/ngos/${ngo.id}`}>{ngo.name}</Link></h3>
+                  <p className="soft">{NGO_TYPES[ngo.type]}, {ngo.city}</p>
+                  {ngo.has80G && <p><span className="pub-badge">80G</span></p>}
+                </div>
+                <p>{ngo.about}</p>
+                <p className="pub-small soft">Caring for {peopleLine(ngo)}. {ngo.demandsCompleted} of {ngo.demandsTotal} demands completed.</p>
+                <div>
+                  <span><b>{open}</b> open {open === 1 ? "need" : "needs"}</span>
+                  <Link className="button button-quiet button-small" to={`/ngos/${ngo.id}`}>Visit<span className="sr-only"> {ngo.name}</span></Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
