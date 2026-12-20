@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Loading, Notice, PageHeader } from "../../components/ui";
+import { Loading, Notice, PageHeader, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { NgoForm } from "./NgoForm";
 
 export function Profile() {
-  const { data: ngo, error } = useLoad(backend.getMyNgo);
+  const { data: ngo, error, reload } = useLoad(backend.getMyNgo);
   const [saved, setSaved] = useState(false);
 
-  if (error) return <Notice tone="bad">{error}</Notice>;
+  if (error) return <Trouble message={error} onRetry={reload} />;
   if (ngo === undefined) return <Loading />;
   if (ngo === null) return <Navigate to="/ngo/register" replace />;
 

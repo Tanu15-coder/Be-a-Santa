@@ -1,21 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/context";
-import { Field, Loading, Notice, Ribbon, StatusPill } from "../../components/ui";
+import { Field, Loading, Notice, Ribbon } from "../../components/ui";
 import { useAction } from "../../components/useLoad";
+import { Flurry, Postmark } from "../../components/winter/Decor";
+import { useSeen } from "../../components/winter/effects";
+import { ItemArt } from "../../components/winter/ItemArt";
+import { Santa, SantaPop } from "../../components/winter/Santa";
+import { MiniSleigh } from "../../components/winter/Sleigh";
 import { backend, type DonateResult } from "../../lib/backend";
 import { formatDay } from "../../lib/dates";
 import { donationProblem, MIN_DONATION_PAISE } from "../../lib/funding";
 import { formatRupees, parseRupees } from "../../lib/money";
 import { isOpen, remainingPaise } from "../../lib/scores";
-import { ITEM_ICON, type WishLike } from "./helpers";
 import type { Entry, ItemKeyword } from "../../types/models";
-
-// Components shared by the public pages and My gifts.
+import { isDelivered, ITEM_TONE, type WishLike } from "./helpers";
 
 const isVideo = (key: string) => /\.mp4$/i.test(key);
 
-/** A wish photo or video, or a friendly placeholder by item type when there is none. */
 export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false }: { mediaKey?: string; itemKeyword: ItemKeyword; alt: string; big?: boolean }) {
   const [loaded, setLoaded] = useState<{ key: string; url: string | null }>();
   useEffect(() => {
@@ -31,8 +33,8 @@ export function EntryPhoto({ mediaKey, itemKeyword, alt, big = false }: { mediaK
   if (url && mediaKey && isVideo(mediaKey)) return <video className={className} src={url} controls aria-label={alt} />;
   if (url) return <img className={className} src={url} alt={alt} />;
   return (
-    <div className={`${className} pub-photo-empty`} role="img" aria-label={alt}>
-      <span aria-hidden="true">{ITEM_ICON[itemKeyword]}</span>
+    <div className={`${className} pub-photo-empty ${ITEM_TONE[itemKeyword]}`} role="img" aria-label={alt}>
+      <ItemArt keyword={itemKeyword} />
       {mediaKey && isVideo(mediaKey) && <small>Video story</small>}
     </div>
   );
@@ -42,19 +44,20 @@ export function WishCard({ wish }: { wish: WishLike }) {
   const left = remainingPaise({ amountAskedPaise: wish.amountAskedPaise, amountRaisedPaise: wish.amountRaisedPaise });
   const name = wish.beneficiaryFirstName ?? "A child";
   return (
-    <article className="pub-card">
-      <EntryPhoto mediaKey={wish.mediaKey} itemKeyword={wish.itemKeyword} alt={wish.mediaKey ? `${name}'s photo` : wish.item} />
-      <div className="pub-card-body">
-        <div className="tag-head">
-          <h3>{name}{wish.ageGroup && <span className="pub-age">, {wish.ageGroup}</span>}</h3>
-          {wish.mediaKey && <span className="pub-badge">Story</span>}
-        </div>
-        <p className="pub-item">{wish.item}</p>
-        {wish.story && <p className="pub-story">{wish.story}</p>}
-        <p className="soft pub-small">{wish.ngoName}, {wish.ngoCity}</p>
+    <article className={`need-card ${ITEM_TONE[wish.itemKeyword]}`}>
+      <div className="need-card-art">
+        <ItemArt keyword={wish.itemKeyword} />
+        {wish.mediaKey && <span className="story-badge">Story</span>}
+      </div>
+      <div className="need-card-words">
+        <p className="need-card-who">{name}{wish.ageGroup && `, ${wish.ageGroup}`}</p>
+        <h3>{wish.item}</h3>
+        <p>{wish.ngoName}, {wish.ngoCity}</p>
+      </div>
+      <div className="need-card-foot">
         <Ribbon raisedPaise={wish.amountRaisedPaise} askedPaise={wish.amountAskedPaise} />
-        <div className="pub-card-foot">
-          <span>{left > 0 ? <><strong>{formatRupees(left)}</strong> to go</> : "Fully funded"}</span>
+        <div className="need-card-give">
+          <span className="need-card-left">{left > 0 ? <><b>{formatRupees(left)}</b> to go</> : "Fully funded"}</span>
           <Link className="button button-small" to={`/wishes/${wish.id}`}>
             {left > 0 ? "Give" : "See it"}<span className="sr-only"> to {name}'s wish</span>
           </Link>
@@ -64,41 +67,55 @@ export function WishCard({ wish }: { wish: WishLike }) {
   );
 }
 
-/** Fully funded → ordered → delivered, with the proof photo once it is in. */
-export function Timeline({ entry, givenOn }: { entry: Entry; givenOn?: string }) {
-  const steps: { label: string; when?: string; done: boolean }[] = [];
-  if (givenOn) steps.push({ label: "You gave", when: formatDay(givenOn), done: true });
-  steps.push({ label: "Fully funded", when: entry.fundedAt && formatDay(entry.fundedAt), done: Boolean(entry.fundedAt) });
-  steps.push({
-    label: "Ordered",
-    when: entry.orderedAt ? formatDay(entry.orderedAt) : entry.orderBy ? `due by ${formatDay(entry.orderBy)}` : undefined,
-    done: Boolean(entry.orderedAt),
-  });
-  const delivered = entry.status === "Delivered" || entry.status === "Closed";
-  steps.push({
-    label: entry.status === "Flagged" ? "Proof is being checked" : "Delivered",
-    when: entry.deliveredAt ? formatDay(entry.deliveredAt) : entry.proofDue ? `proof due by ${formatDay(entry.proofDue)}` : undefined,
-    done: delivered,
-  });
+export function GiftPath({ entry, givenOn }: { entry: Entry; givenOn?: string }) {
+  const ref = useSeen<HTMLDivElement>();
+  const delivered = isDelivered(entry);
+  const steps: { label: string; when?: string; due?: string; done: boolean }[] = [
+    { label: givenOn ? "You gave" : "Posted", when: formatDay(givenOn ?? entry.createdAt), done: true },
+    { label: "Fully funded", when: entry.fundedAt && formatDay(entry.fundedAt), done: Boolean(entry.fundedAt) },
+    {
+      label: "Ordered",
+      when: entry.orderedAt && formatDay(entry.orderedAt),
+      due: entry.orderedAt ? undefined : entry.orderBy && formatDay(entry.orderBy),
+      done: Boolean(entry.orderedAt) || delivered,
+    },
+    {
+      label: entry.status === "Flagged" ? "Photo being checked" : "Arrived",
+      when: entry.deliveredAt && formatDay(entry.deliveredAt),
+      due: entry.deliveredAt ? undefined : entry.proofDue && formatDay(entry.proofDue),
+      done: delivered,
+    },
+  ];
+  const stage = steps.map((step) => step.done).lastIndexOf(true);
   return (
-    <div className="pub-timeline-wrap">
-      <ol className="pub-timeline">
-        {steps.map((s) => (
-          <li key={s.label} data-done={s.done}>
-            <strong>{s.label}</strong>
-            {s.when && <span>{s.when}</span>}
+    <div className="path" ref={ref} data-seen="false" style={{ "--stage": stage } as CSSProperties}>
+      <div className="path-road" aria-hidden="true">
+        <svg className="path-line" viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M50 12H350" stroke="var(--edge)" strokeWidth="4" strokeDasharray="3 8" strokeLinecap="round" /></svg>
+        <div className="path-run"><MiniSleigh /></div>
+      </div>
+      <ol>
+        {steps.map((step, i) => (
+          <li key={step.label} data-done={step.done} aria-current={i === stage ? "step" : undefined}>
+            <strong>{step.label}</strong>
+            {step.when && <span className="nowrap">{step.when}</span>}
+            {step.due && <span>by <span className="nowrap">{step.due}</span></span>}
           </li>
         ))}
       </ol>
-      {delivered && entry.proofKey && (
-        <figure className="pub-proof">
-          <EntryPhoto mediaKey={entry.proofKey} itemKeyword={entry.itemKeyword} alt={`Delivery photo: ${entry.item}`} />
-          <figcaption>
-            Delivery photo{entry.proofCheck === "Match" && ", checked by Amazon Rekognition"}
-          </figcaption>
-        </figure>
-      )}
     </div>
+  );
+}
+
+export function ProofPhoto({ entry }: { entry: Entry }) {
+  if (!isDelivered(entry) || !entry.proofKey) return null;
+  return (
+    <figure className="proof">
+      <div className="proof-photo">
+        <EntryPhoto mediaKey={entry.proofKey} itemKeyword={entry.itemKeyword} alt={`Delivery photo: ${entry.item}`} />
+        <Postmark stamped day={entry.deliveredAt && formatDay(entry.deliveredAt)} />
+      </div>
+      <figcaption>{entry.proofCheck === "Match" ? "Checked by Amazon Rekognition" : "Checked by our team"}</figcaption>
+    </figure>
   );
 }
 
@@ -106,10 +123,42 @@ const QUICK_PAISE = [200_00, 500_00, 1_000_00];
 
 type GiveTarget = { kind: "SantaFund" } | { kind: "Entry"; entry: Entry };
 
-/**
- * The Give panel. A test payment: the donate call does what the payment confirmation will do
- * once Razorpay is in, and no real money moves.
- */
+function Thanks({ entry, result, onAgain }: { entry: Entry | null; result: DonateResult; onAgain(): void }) {
+  const name = entry?.kind === "Wish" ? entry.beneficiaryFirstName : undefined;
+  const complete = result.status === "Funded";
+  return (
+    <section className={`pub-give pub-give-done ${complete ? "pub-give-complete" : ""}`} aria-live="polite">
+      {complete ? <SantaPop /> : <Santa pose="waving" className="thanks-santa" />}
+      {complete && <p className="kicker">Ho ho ho! It's complete</p>}
+      <h2>{name ? `You're ${name}'s Santa!` : "You're a Santa!"}</h2>
+      {entry && result.amountRaisedPaise !== undefined && <Ribbon raisedPaise={result.amountRaisedPaise} askedPaise={entry.amountAskedPaise} />}
+      {complete && entry && (
+        <p>
+          The money goes to {entry.ngoName} today.{" "}
+          {entry.orderBy && entry.proofDue ? (
+            <>They order by <b className="nowrap">{formatDay(entry.orderBy)}</b> and show a delivery photo by <b className="nowrap">{formatDay(entry.proofDue)}</b>.</>
+          ) : (
+            "They order within 3 days."
+          )}
+        </p>
+      )}
+      {!entry && (
+        <p>
+          Your gift is in the Santa Fund
+          {result.fundBalancePaise !== undefined && <>, which now holds <b>{formatRupees(result.fundBalancePaise)}</b></>}. It pays out
+          tonight from the top of the leaderboard.
+        </p>
+      )}
+      {entry && !complete && <p>When the strip is finished, the NGO gets the money and buys it. You'll see the photo when it arrives.</p>}
+      <div className="row">
+        <Link className="button" to="/me">See my gifts</Link>
+        {(!entry || !complete) && <button type="button" className="button button-quiet" onClick={onAgain}>Give again</button>}
+      </div>
+      {complete && <Flurry />}
+    </section>
+  );
+}
+
 export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(result: DonateResult): void }) {
   const { user } = useAuth();
   const location = useLocation();
@@ -121,46 +170,37 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
   const { busy, error, run } = useAction();
 
   if (result) {
-    const wishName = entry?.kind === "Wish" ? entry.beneficiaryFirstName : undefined;
     return (
-      <section className="pub-give pub-give-done" aria-live="polite">
-        <h2>{wishName ? `You're ${wishName}'s Santa!` : "You're a Santa!"}</h2>
-        {entry && result.amountRaisedPaise !== undefined && (
-          <Ribbon raisedPaise={result.amountRaisedPaise} askedPaise={entry.amountAskedPaise} />
-        )}
-        {result.status === "Funded" ? (
-          <p>
-            <strong>Fully funded!</strong> The money goes to {entry?.ngoName} today. They order within 3 days.
-          </p>
-        ) : target.kind === "SantaFund" ? (
-          <p>Your gift is in the Santa Fund{result.fundBalancePaise !== undefined && <>, which now holds <strong>{formatRupees(result.fundBalancePaise)}</strong></>}. It pays out tonight to the top of the leaderboard.</p>
-        ) : (
-          <p>We'll show you the photo when it arrives.</p>
-        )}
-        <div className="row">
-          <Link className="button" to="/me">See my gifts</Link>
-          <button type="button" className="button button-quiet" onClick={() => { setResult(null); setAmount(null); setTyped(""); }}>
-            Give again
-          </button>
-        </div>
-      </section>
+      <Thanks
+        key={result.donationId}
+        entry={entry}
+        result={result}
+        onAgain={() => {
+          setResult(null);
+          setAmount(null);
+          setTyped("");
+        }}
+      />
     );
   }
 
   if (entry && (!isOpen(entry) || !left)) {
     return (
-      <section className="pub-give">
-        <Notice tone="good" title="Fully funded">
-          {entry.status === "Delivered" || entry.status === "Closed"
-            ? "This has been delivered. Thank you, Santas!"
-            : "Every rupee is in. Look below for when it is ordered and delivered."}
-        </Notice>
+      <section className="pub-give pub-give-done">
+        <Santa pose="waving" className="thanks-santa" />
+        <h2>{isDelivered(entry) ? "It has arrived" : "Fully funded"}</h2>
+        <p>{isDelivered(entry) ? "Thank you, Santas! The delivery photo is on this page." : "Every rupee is in. This page shows when it is ordered and when it arrives."}</p>
+        <div><Link className="button" to="/wishes">Find another wish</Link></div>
       </section>
     );
   }
 
   const problem = amount === null ? null : donationProblem(entry, amount);
   const quick = QUICK_PAISE.filter((p) => left === null || p < left);
+  const choose = (paise: number) => {
+    setAmount(paise);
+    setTyped("");
+  };
 
   return (
     <section className="pub-give" aria-labelledby="give-title">
@@ -191,13 +231,13 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
         >
           <div className="pub-amounts" role="group" aria-label="Amount">
             {quick.map((p) => (
-              <button key={p} type="button" className="pub-amount" aria-pressed={amount === p && !typed} onClick={() => { setAmount(p); setTyped(""); }}>
+              <button key={p} type="button" className="pub-amount" aria-pressed={amount === p && !typed} onClick={() => choose(p)}>
                 {formatRupees(p)}
               </button>
             ))}
             {left !== null && (
-              <button type="button" className="pub-amount" aria-pressed={amount === left && !typed} onClick={() => { setAmount(left); setTyped(""); }}>
-                Complete it ({formatRupees(left)})
+              <button type="button" className="pub-amount pub-amount-all" aria-pressed={amount === left && !typed} onClick={() => choose(left)}>
+                Complete it, {formatRupees(left)}
               </button>
             )}
           </div>
@@ -216,27 +256,16 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
             )}
           </Field>
           {!typed && problem && <p className="field-error">{problem}</p>}
+          {error && <Notice tone="bad">{error}</Notice>}
+          <button className="button pub-give-go" disabled={busy || amount === null || Boolean(problem)}>
+            {busy ? "Giving…" : amount !== null && !problem ? `Give ${formatRupees(amount)}` : "Give"}
+          </button>
           <p className="pub-small soft">
             Test payment. No real money moves. 0% fee: all of it goes to the need.
             {left === null && ` At least ${formatRupees(MIN_DONATION_PAISE)}.`}
           </p>
-          {error && <Notice tone="bad">{error}</Notice>}
-          <div>
-            <button className="button" disabled={busy || amount === null || Boolean(problem)}>
-              {busy ? "Giving…" : amount !== null && !problem ? `Give ${formatRupees(amount)}` : "Give"}
-            </button>
-          </div>
         </form>
       )}
     </section>
-  );
-}
-
-export function StatusAndRibbon({ entry }: { entry: Entry }) {
-  return (
-    <>
-      <StatusPill status={entry.status} />
-      <Ribbon raisedPaise={entry.amountRaisedPaise} askedPaise={entry.amountAskedPaise} />
-    </>
   );
 }

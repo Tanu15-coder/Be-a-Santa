@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Field, Notice, PageHeader } from "../../components/ui";
 import { useAction } from "../../components/useLoad";
+import { Santa } from "../../components/winter/Santa";
 import { backend, type SignUpRole } from "../../lib/backend";
+import { Gate, PasswordField } from "./parts";
 
 const ROLES: { role: SignUpRole; title: string; text: string }[] = [
   { role: "Donor", title: "I want to give", text: "Fund a wish or a need, in any amount." },
@@ -48,7 +50,7 @@ export function Signup() {
 
   if (step === "code") {
     return (
-      <div className="narrow">
+      <Gate speech="One last step!" art={<Santa pose="waving" className="santa-gate" />}>
         <PageHeader title="Check your email">We sent a 6-digit code to {email}.</PageHeader>
         <form className="form" onSubmit={submitCode}>
           <Field label="Code">
@@ -60,12 +62,12 @@ export function Signup() {
             <button type="button" className="link" onClick={() => setStep("details")}>Change email</button>
           </div>
         </form>
-      </div>
+      </Gate>
     );
   }
 
   return (
-    <div className="narrow">
+    <Gate speech="Glad you're here!" art={<Santa pose="waving" className="santa-gate" />}>
       <PageHeader title="Create an account">Already have one? <Link to="/login">Log in</Link></PageHeader>
       <form className="form" onSubmit={submitDetails}>
         <fieldset className="form-section">
@@ -108,14 +110,18 @@ export function Signup() {
           <Field label="Email">
             {(p) => <input {...p} type="email" autoComplete="username" required value={form.email} onChange={set("email")} />}
           </Field>
-          <Field label="Password" hint="At least 8 characters, with upper and lower case letters, a number and a symbol.">
-            {(p) => <input {...p} type="password" autoComplete="new-password" minLength={8} required value={form.password} onChange={set("password")} />}
-          </Field>
+          <PasswordField
+            value={form.password}
+            autoComplete="new-password"
+            minLength={8}
+            hint="At least 8 characters, with upper and lower case letters, a number and a symbol."
+            onChange={(password) => setForm((f) => ({ ...f, password }))}
+          />
         </fieldset>
         {role === "NGO" && <Notice>Next, you'll add your registration documents. An admin checks them before you can post.</Notice>}
         {error && <Notice tone="bad">{error}</Notice>}
         <div><button className="button" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button></div>
       </form>
-    </div>
+    </Gate>
   );
 }

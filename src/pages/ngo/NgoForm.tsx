@@ -11,7 +11,6 @@ const GROUPS = [
   { key: "otherCount", label: "Others" },
 ] as const;
 
-/** Used for both registration and editing the profile. */
 export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: string; onSave(input: NgoInput): Promise<void> }) {
   const [form, setForm] = useState({
     name: ngo?.name ?? "",
@@ -53,7 +52,6 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
     if (found.counts || found.docs) return;
 
     void run(async () => {
-      // Keep what has uploaded, so a retry after a failure doesn't upload it again.
       const allDocs = [...docKeys];
       for (const file of docs) {
         allDocs.push(await backend.upload(file, "ngo-docs"));
