@@ -378,4 +378,4 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 
 
-**Built with ❤️ by Team NapSnap — Tanushree, Maan, Arush & Sarthak**
+**Built with ❤️ by Team NapSnap — Tanu Shree, Maan, Arush & Sarthak**
