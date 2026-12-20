@@ -10,12 +10,14 @@ const MB = 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const VIDEO_TYPES = ["video/mp4"];
 
-export type FileRule = "document" | "photo" | "media";
+export type FileRule = "document" | "photo" | "media" | "proof";
 
 const FILE_RULES: Record<FileRule, { types: string[]; hint: string }> = {
   document: { types: [...PHOTO_TYPES, "application/pdf"], hint: "JPG, PNG, WebP or PDF, up to 4 MB" },
   photo: { types: PHOTO_TYPES, hint: "JPG, PNG or WebP, up to 4 MB" },
   media: { types: [...PHOTO_TYPES, ...VIDEO_TYPES], hint: "Photo up to 4 MB, or MP4 video up to 30 MB" },
+  // Rekognition reads only JPG and PNG.
+  proof: { types: ["image/jpeg", "image/png", ...VIDEO_TYPES], hint: "JPG or PNG photo up to 4 MB, or MP4 video up to 30 MB" },
 };
 
 export const fileAccept = (rule: FileRule) => FILE_RULES[rule].types.join(",");

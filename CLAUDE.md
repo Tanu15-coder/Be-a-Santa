@@ -46,8 +46,8 @@ npx ampx sandbox     # your own private copy of the backend; writes amplify_outp
   by itself, so don't edit `App.tsx`. Wrap pages that need a login in `<RequireRole roles={["NGO"]}>`.
 - **Paths the navigation links to:** `/`, `/wishes`, `/ngos`, `/leaderboard`, `/santa-fund`, `/me` (Man);
   `/login`, `/signup`, `/ngo`, `/admin` (Arush).
-- **Data:** the auth, NGO and admin pages call `backend` from `src/lib/backend`, never Amplify directly. It runs on
-  `src/mocks/` until the schema is merged.
+- **Data:** the auth, NGO and admin pages call `backend` from `src/lib/backend`, never Amplify directly. It uses
+  AWS when `amplify_outputs.json` exists, and the sample data in `src/mocks/` when it doesn't.
 - **Shared pieces:** check `src/components/ui.tsx` (Field, FilePicker, StatusPill, Ribbon, Notice) and the colour
   variables in `src/index.css` before writing new ones.
 

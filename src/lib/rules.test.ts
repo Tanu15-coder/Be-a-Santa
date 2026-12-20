@@ -54,6 +54,8 @@ describe("posting rules", () => {
     expect(checkFile(file("video/mp4", 30), "media")).toBeNull();
     expect(checkFile(file("video/mp4", 5), "photo")).toBeTruthy();
     expect(checkFile(file("application/pdf", 1), "document")).toBeNull();
+    expect(checkFile(file("image/webp", 1), "proof")).toBeTruthy();
+    expect(checkFile(file("image/jpeg", 1), "proof")).toBeNull();
   });
   it("only accepts web links", () => {
     expect(isWebLink("https://www.amazon.in/x")).toBe(true);

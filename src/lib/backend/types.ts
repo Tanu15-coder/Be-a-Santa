@@ -50,7 +50,7 @@ export interface PayoutResult {
 
 /**
  * Everything the auth, NGO and admin pages need from the server.
- * mock.ts implements it on sample data; an Amplify version replaces it once the schema is merged.
+ * amplify.ts talks to AWS; mock.ts stands in with sample data when no backend is deployed.
  * Methods throw an Error whose message can be shown to the user.
  */
 export interface Backend {

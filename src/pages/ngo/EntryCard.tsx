@@ -99,7 +99,7 @@ function ProofUpload({ entry, onChange }: { entry: Entry; onChange(): Promise<vo
   const { busy, error, run } = useAction();
   return (
     <>
-      <FilePicker label="Photo or video of the delivered item" rule="media" files={files} onChange={setFiles} />
+      <FilePicker label="Photo or video of the delivered item" rule="proof" files={files} onChange={setFiles} />
       {error && <Notice tone="bad">{error}</Notice>}
       {files.length > 0 && (
         <div>
