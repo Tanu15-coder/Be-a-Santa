@@ -1,5 +1,6 @@
 import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, todayIST } from "../dates";
+import { checkDocumentText } from "../docCheck";
 import { applyDonation, donationProblem } from "../funding";
 import { buildNotifications, notifiableChange } from "../notify";
 import { payoutDue, planPayout } from "../payout";
@@ -258,6 +259,16 @@ export const mockBackend: Backend = {
   async setNgoStatus(ngoId, status) {
     need("Admin");
     return done(Object.assign(findNgo(ngoId), { status }));
+  },
+
+  async checkNgoDocuments(ngoId) {
+    const ngo = findNgo(ngoId);
+    if (state.session?.role !== "Admin" && ngo.owner !== state.session?.id) throw new Error("You can only check your own NGO's documents.");
+    // There is no Textract here: pretend each document shows the name and registration number,
+    // so the admin page has something to show. PAN and Darpan ID then come out as not found.
+    const text = ngo.docKeys.length ? `${ngo.name}\nRegistration No: ${ngo.regNumber}` : "";
+    ngo.docCheck = checkDocumentText(ngo, text, todayIST(), { read: ngo.docKeys.length, failed: 0 });
+    return done(ngo);
   },
 
   async reviewProof(entryId, approve) {

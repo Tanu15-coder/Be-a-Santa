@@ -33,6 +33,8 @@ for (const [model, variable] of [
 backend.storage.resources.bucket.grantRead(api);
 env("STORAGE_BUCKET", backend.storage.resources.bucket.bucketName);
 api.addToRolePolicy(new PolicyStatement({ actions: ["rekognition:DetectLabels"], resources: ["*"] }));
+// NGO verification: Textract reads the registration documents from the same bucket.
+api.addToRolePolicy(new PolicyStatement({ actions: ["textract:DetectDocumentText"], resources: ["*"] }));
 
 // Notifications: a DynamoDB stream on the Entry table triggers the notify Lambda, which
 // writes Notification rows for the NGO and the entry's donors when the status changes.

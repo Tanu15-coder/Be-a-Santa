@@ -1,3 +1,4 @@
+import type { DocCheck } from "../lib/docCheck";
 // Shapes from the Build Spec ("Data schema"). Once amplify/data/resource.ts is merged,
 // the generated Schema types are the source of truth and these must match them.
 // All money is in whole paise (₹1 = 100).
@@ -20,6 +21,10 @@ export interface Ngo {
   city: string;
   address: string;
   regNumber: string;
+  /** NGO Darpan unique ID, e.g. RJ/2017/0123456. */
+  darpanId?: string;
+  /** The organization's PAN. */
+  pan?: string;
   contactPhone: string;
   has80G: boolean;
   childrenCount: number;
@@ -31,6 +36,8 @@ export interface Ngo {
   status: NgoStatus;
   demandsCompleted: number;
   demandsTotal: number;
+  /** What Textract found in docKeys, compared with the typed details. Written only by the Lambda. */
+  docCheck?: DocCheck;
 }
 
 export type EntryKind = "Demand" | "Wish";

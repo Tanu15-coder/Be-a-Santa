@@ -42,6 +42,8 @@ const schema = a
         city: a.string().required(),
         address: a.string().required(),
         regNumber: a.string().required(),
+        darpanId: a.string(),
+        pan: a.string(),
         contactPhone: a.string().required(),
         has80G: a.boolean().default(false),
         childrenCount: a.integer().default(0),
@@ -59,6 +61,11 @@ const schema = a
           .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
         demandsTotal: a
           .integer()
+          .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
+        // Textract's reading of docKeys compared with the typed details (JSON text, see src/lib/docCheck.ts).
+        // Written only by santa-api. Readable like the counters so the default selection set never fails.
+        docCheck: a
+          .string()
           .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
       })
       .secondaryIndexes((index) => [index("status"), index("owner")])
@@ -157,6 +164,10 @@ const schema = a
       status: a.ref("EntryStatus"),
       fundBalancePaise: a.integer(),
     }),
+    DocCheckResult: a.customType({
+      ngoId: a.id().required(),
+      docCheck: a.string().required(),
+    }),
     PayoutLine: a.customType({
       entryId: a.id().required(),
       item: a.string().required(),
@@ -250,6 +261,12 @@ const schema = a
       .arguments({ entryId: a.id().required(), approve: a.boolean().required() })
       .returns(a.ref("Entry"))
       .authorization((allow) => [allow.group("Admin")])
+      .handler(a.handler.function(santaApi)),
+    checkNgoDocuments: a
+      .mutation()
+      .arguments({ ngoId: a.id().required() })
+      .returns(a.ref("DocCheckResult"))
+      .authorization((allow) => [allow.group("Admin"), allow.group("NGO")])
       .handler(a.handler.function(santaApi)),
     runSantaFundPayout: a
       .mutation()

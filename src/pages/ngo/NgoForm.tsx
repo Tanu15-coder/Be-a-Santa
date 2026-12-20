@@ -19,6 +19,8 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
     city: ngo?.city ?? "",
     address: ngo?.address ?? "",
     regNumber: ngo?.regNumber ?? "",
+    darpanId: ngo?.darpanId ?? "",
+    pan: ngo?.pan ?? "",
     contactPhone: ngo?.contactPhone ?? "",
     about: ngo?.about ?? "",
     has80G: ngo?.has80G ?? false,
@@ -35,7 +37,7 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
   const [problems, setProblems] = useState<{ counts?: string; docs?: string }>({});
   const { busy, error, run } = useAction();
 
-  const set = (key: "name" | "type" | "city" | "address" | "regNumber" | "contactPhone" | "about") => (event: { target: { value: string } }) =>
+  const set = (key: "name" | "type" | "city" | "address" | "regNumber" | "darpanId" | "pan" | "contactPhone" | "about") => (event: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: event.target.value }));
 
   function submit(event: FormEvent) {
@@ -72,6 +74,8 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
         city: form.city.trim(),
         address: form.address.trim(),
         regNumber: form.regNumber.trim(),
+        darpanId: form.darpanId.trim().toUpperCase() || undefined,
+        pan: form.pan.trim().toUpperCase() || undefined,
         contactPhone: form.contactPhone.trim(),
         about: form.about.trim(),
         ...people,
@@ -115,6 +119,25 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
             )}
           </Field>
         </div>
+        <div className="form-grid">
+          <Field label="NGO Darpan ID" hint="From ngodarpan.gov.in, like RJ/2017/0123456.">
+            {(p) => (
+              <input
+                {...p} required maxLength={20} pattern="[A-Za-z]{2}/[0-9]{4}/[0-9]{6,7}" title="Like RJ/2017/0123456"
+                value={form.darpanId} onChange={set("darpanId")}
+              />
+            )}
+          </Field>
+          <Field label="PAN of the organization">
+            {(p) => (
+              <input
+                {...p} required maxLength={10} pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" title="10 characters, like AAATG1234K"
+                value={form.pan} onChange={set("pan")}
+              />
+            )}
+          </Field>
+        </div>
+        <p className="soft">We read your documents automatically to check these numbers, then a person reviews them.</p>
         <Field label="What you do" hint="One or two sentences for donors.">
           {(p) => <textarea {...p} required maxLength={400} value={form.about} onChange={set("about")} />}
         </Field>

@@ -43,6 +43,11 @@ async function everyPage<T>(fetchPage: (page: Page) => Promise<Reply<T[]> & { ne
   return rows;
 }
 
+/** Textract takes a few seconds, so registering doesn't wait for it. The admin can run it again. */
+function checkInBackground(ngoId: string) {
+  void askOptional(client.mutations.checkNgoDocuments({ ngoId })).catch((e) => console.warn("Document check failed", e));
+}
+
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "");
 
 // ---------- Login ----------
@@ -189,13 +194,16 @@ export const amplifyBackend: Backend = {
     if (await findMyNgo()) throw new Error("You have already registered an organization.");
     const ngo = await ask(client.models.Ngo.create(input));
     registered = { owner: await myOwnerId(), ngoId: ngo.id };
+    checkInBackground(ngo.id);
     return toNgo(ngo);
   },
 
   async updateMyNgo(input) {
     const ngo = await findMyNgo();
     if (!ngo) throw new Error("Register your organization first.");
-    return toNgo(await ask(client.models.Ngo.update({ id: ngo.id, ...input })));
+    const saved = toNgo(await ask(client.models.Ngo.update({ id: ngo.id, ...input })));
+    checkInBackground(ngo.id);
+    return saved;
   },
 
   async listMyEntries() {
@@ -212,6 +220,10 @@ export const amplifyBackend: Backend = {
   listEntries: async () => (await everyPage((page) => client.models.Entry.list(page))).map(toEntry),
   setNgoStatus: async (id, status) => toNgo(await ask(client.models.Ngo.update({ id, status }))),
   reviewProof: async (entryId, approve) => toEntry(await ask(client.mutations.reviewProof({ entryId, approve }))),
+  async checkNgoDocuments(ngoId) {
+    await ask(client.mutations.checkNgoDocuments({ ngoId }));
+    return toNgo(await ask(client.models.Ngo.get({ id: ngoId })));
+  },
 
   getFundState: async () => toFundState(await askOptional(client.models.FundState.get({ id: "main" }, await asVisitor()))),
   setDemoDate: async (date) => toFundState(await ask(client.mutations.setDemoDate({ date }))),

@@ -21,7 +21,7 @@ export interface SignUpInput {
 }
 
 /** The profile fields an NGO fills in. Status and counters belong to the admin and the server. */
-export type NgoInput = Omit<Ngo, "id" | "owner" | "status" | "demandsCompleted" | "demandsTotal">;
+export type NgoInput = Omit<Ngo, "id" | "owner" | "status" | "demandsCompleted" | "demandsTotal" | "docCheck">;
 
 export interface EntryInput {
   kind: EntryKind;
@@ -170,6 +170,8 @@ export interface Backend {
   listNgos(): Promise<Ngo[]>;
   listEntries(): Promise<Entry[]>;
   setNgoStatus(ngoId: string, status: NgoStatus): Promise<Ngo>;
+  /** Runs Textract on the NGO's documents and stores the flags on the NGO. Admin, or the NGO itself. */
+  checkNgoDocuments(ngoId: string): Promise<Ngo>;
   reviewProof(entryId: string, approve: boolean): Promise<Entry>;
 
   getFundState(): Promise<FundState>;
