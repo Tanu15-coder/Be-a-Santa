@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@aws-amplify/ui-react": "~6.13.2",
@@ -26,9 +27,16 @@
   "devDependencies": {
     "@aws-amplify/backend": "~1.19.0",
     "@aws-amplify/backend-cli": "~1.8.1",
+    "@aws-sdk/client-appsync": "^3.1194.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-rekognition": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
     "@eslint/compat": "~2.0.1",
     "@eslint/eslintrc": "~3.3.3",
     "@eslint/js": "~9.39.2",
+    "@types/aws-lambda": "^8.10.165",
+    "@types/node": "^20.19.43",
     "@types/react": "~18.3.27",
     "@types/react-dom": "~18.3.7",
     "@typescript-eslint/eslint-plugin": "~8.53.0",
@@ -39,6 +47,7 @@
     "eslint-plugin-react-hooks": "~7.0.1",
     "eslint-plugin-react-refresh": "~0.4.26",
     "globals": "~17.0.0",
+    "tsx": "^4.19.4",
     "typescript": "~5.9.3",
     "vite": "~7.3.1",
     "vitest": "^4.1.12"

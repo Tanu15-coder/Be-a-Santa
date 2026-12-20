@@ -1,8 +1,11 @@
-import { mockEntries, mockFund, mockNgos } from "../../mocks/data";
 import type { Entry, FundState, Ngo } from "../../types/models";
-import { addDays, daysBetween, todayIST } from "../dates";
+import { addDays, todayIST } from "../dates";
+import { applyDonation, donationProblem } from "../funding";
+import { payoutDue, planPayout } from "../payout";
 import { amountProblem, postingBlock } from "../rules";
-import type { Backend, PayoutResult, SessionUser } from "./types";
+import { rankDemands, rankWishes } from "../scores";
+import { buildSeed } from "../seed";
+import type { Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
 
 // Runs the pages on sample data in this browser. The payout and proof steps are
 // simplified stand-ins for the Lambdas described in the Build Spec, not a second implementation.
@@ -14,22 +17,65 @@ interface State {
   ngos: Ngo[];
   entries: Entry[];
   fund: FundState;
+  donations: Donation[];
+  ledger: FundLedgerRow[];
 }
 
-const STORE = "be-a-santa-mock-v2";
+const STORE = "be-a-santa-mock-v3";
 
-const initial: State = {
-  session: null,
-  pending: [],
-  users: [
-    { id: "user-ngo", name: "Meera", email: "ngo@example.com", role: "NGO" },
-    { id: "user-admin", name: "Admin", email: "admin@example.com", role: "Admin" },
-    { id: "user-donor", name: "Priya", email: "donor@example.com", role: "Donor" },
-  ],
-  ngos: mockNgos,
-  entries: mockEntries,
-  fund: mockFund,
-};
+/** The shared seed (src/lib/seed.ts), with Meera owning Gulmohar, a proof for the admin to review, and Priya's past gifts. */
+function initialState(): State {
+  const today = todayIST();
+  const seed = buildSeed(today);
+  const ngos = seed.ngos.map((n) =>
+    n.id === "ngo-gulmohar" ? { ...n, owner: "user-ngo" } : n.id === "ngo-ujala" ? { ...n, demandsTotal: 1 } : n,
+  );
+  const entries: Entry[] = [
+    ...seed.entries,
+    {
+      id: "seed-entry-flagged", ngoId: "ngo-ujala", ngoName: "Ujala Seva Samiti", ngoCity: "Karauli", kind: "Demand",
+      item: "Hot meal tiffins", itemKeyword: "Food", quantity: 40, unitPricePaise: 150_00, amountAskedPaise: 6_000_00,
+      amountRaisedPaise: 6_000_00, mrpPaise: 180_00, priceLink: "https://example.com/hot-meal-tiffins", status: "Flagged",
+      createdAt: `${addDays(today, -18)}T04:30:00.000Z`, fundedAt: addDays(today, -12), orderBy: addDays(today, -9),
+      orderedAt: addDays(today, -10), proofDue: addDays(today, 3), proofKey: "proof/seed-mismatch.jpg",
+      proofLabels: ["Chair", "Furniture", "Room"], proofCheck: "Mismatch",
+    },
+  ];
+  const donor = { donorId: "user-donor", donorName: "Priya", status: "Paid" as const };
+  const gift = (name: string, amountPaise: number, daysAgo: number): Donation => {
+    const e = entries.find((x) => x.beneficiaryFirstName === name)!;
+    return {
+      ...donor, id: `seed-gift-${name.toLowerCase()}`, target: "Entry", entryId: e.id, entryLabel: `${e.item}, ${e.ngoName}`,
+      amountPaise, createdAt: `${addDays(today, -daysAgo)}T06:00:00.000Z`,
+    };
+  };
+  const donations: Donation[] = [
+    { ...donor, id: "seed-gift-fund", target: "SantaFund", entryLabel: "Santa Fund", amountPaise: 3_000_00, createdAt: `${addDays(today, -1)}T06:00:00.000Z` },
+    gift("Pooja", 700_00, 1),
+    gift("Riya", 600_00, 2),
+    gift("Neha", 800_00, 15),
+  ];
+  const ledger: FundLedgerRow[] = seed.ledger.map((row, i) => ({
+    id: `seed-ledger-${i + 1}`,
+    ...row,
+    note: row.amountPaise === 3_000_00 ? "Gift from Priya" : row.note,
+    donationId: row.amountPaise === 3_000_00 ? "seed-gift-fund" : undefined,
+  }));
+  return {
+    session: null,
+    pending: [],
+    users: [
+      { id: "user-ngo", name: "Meera", email: "ngo@example.com", role: "NGO" },
+      { id: "user-admin", name: "Admin", email: "admin@example.com", role: "Admin" },
+      { id: "user-donor", name: "Priya", email: "donor@example.com", role: "Donor" },
+    ],
+    ngos,
+    entries,
+    fund: seed.fund,
+    donations,
+    ledger,
+  };
+}
 
 function load(): State {
   try {
@@ -38,7 +84,7 @@ function load(): State {
   } catch {
     // Unreadable or blocked storage: start from the sample data.
   }
-  return structuredClone(initial);
+  return initialState();
 }
 
 const state = load();
@@ -57,8 +103,10 @@ async function done<T>(value: T): Promise<T> {
 
 const today = () => state.fund.simulatedToday ?? todayIST();
 
+const AS_ROLE = { NGO: "an NGO", Admin: "an admin", Donor: "a donor" } as const;
+
 function need(role: SessionUser["role"]): SessionUser {
-  if (state.session?.role !== role) throw new Error(`Log in as ${role === "NGO" ? "an NGO" : "an admin"} to do this.`);
+  if (state.session?.role !== role) throw new Error(`Log in as ${AS_ROLE[role]} to do this.`);
   return state.session;
 }
 
@@ -125,7 +173,7 @@ export const mockBackend: Backend = {
     files.set(key, URL.createObjectURL(file));
     return done(key);
   },
-  fileUrl: async (key) => files.get(key) ?? null,
+  fileUrl: async (key) => files.get(key) ?? samplePicture(key),
 
   getMyNgo: async () => done(myNgo()),
 
@@ -228,37 +276,96 @@ export const mockBackend: Backend = {
 
   async runSantaFundPayout(force) {
     need("Admin");
-    if (!force && state.fund.lastPayoutDay === today()) return done({ ran: false, funded: [], skipped: [] });
-    const open = state.entries.filter((e) => {
-      const ngo = findNgo(e.ngoId);
-      return (
-        e.kind === "Demand" && (e.status === "Open" || e.status === "PartlyFunded") && ngo.status === "Approved"
-      );
-    });
-    const remaining = (e: Entry) => e.amountAskedPaise - e.amountRaisedPaise;
-    const largest = Math.max(1, ...open.map(remaining));
-    const score = (e: Entry) => {
-      const ngo = findNgo(e.ngoId);
-      const neglect = 1 - ngo.demandsCompleted / Math.max(1, ngo.demandsTotal);
-      const waited = Math.min(Math.max(0, daysBetween(e.createdAt, today())) / 30, 1);
-      return 50 * neglect + 30 * (1 - remaining(e) / largest) + 20 * waited;
-    };
-    const result: PayoutResult = { ran: true, funded: [], skipped: [] };
-    for (const entry of [...open].sort((a, b) => score(b) - score(a))) {
-      const amount = remaining(entry);
-      const line = { entryId: entry.id, item: entry.item, ngoName: entry.ngoName, amountPaise: amount };
-      if (amount > state.fund.balancePaise) {
-        result.skipped.push(line);
-        continue;
-      }
-      state.fund.balancePaise -= amount;
-      Object.assign(entry, {
-        amountRaisedPaise: entry.amountAskedPaise, status: "Funded", fundedAt: today(),
-        orderBy: addDays(today(), 3), proofDue: addDays(today(), 15),
+    if (!payoutDue(state.fund, today(), force)) return done({ ran: false, funded: [], skipped: [] });
+    const plan = planPayout(state.entries, state.ngos, state.fund.balancePaise, today());
+    for (const entry of state.entries) Object.assign(entry, plan.updates[entry.id]);
+    for (const line of plan.funded) {
+      state.ledger.unshift({
+        id: crypto.randomUUID(), type: "Payout", amountPaise: line.amountPaise, entryId: line.entryId,
+        note: `${line.item}, ${line.ngoName}`, day: today(),
       });
-      result.funded.push(line);
     }
+    state.fund.balancePaise = plan.balanceAfterPaise;
+    const result: PayoutResult = { ran: true, funded: plan.funded, skipped: plan.skipped };
     state.fund.lastPayoutDay = today();
     return done(result);
   },
+  // ---------- Public ----------
+
+  listApprovedNgos: async () => done(state.ngos.filter((n) => n.status === "Approved")),
+
+  getNgo: async (id) => done(state.ngos.find((n) => n.id === id && n.status === "Approved") ?? null),
+
+  listPublicEntries: async () => done(publicEntries()),
+
+  getEntry: async (id) => done(publicEntries().find((e) => e.id === id) ?? null),
+
+  async getWishFeed() {
+    const rows = rankWishes(state.entries, today(), state.ngos).map((w) => ({
+      rank: w.rank, entryId: w.entry.id, ngoId: w.entry.ngoId, ngoName: w.entry.ngoName, ngoCity: w.entry.ngoCity,
+      item: w.entry.item, itemKeyword: w.entry.itemKeyword, beneficiaryFirstName: w.entry.beneficiaryFirstName,
+      ageGroup: w.entry.ageGroup, story: w.entry.story, mediaKey: w.entry.mediaKey,
+      amountAskedPaise: w.entry.amountAskedPaise, amountRaisedPaise: w.entry.amountRaisedPaise,
+      remainingPaise: w.remainingPaise, score: w.score,
+      remainingPoints: w.remaining, waitingPoints: w.waiting, storyPoints: w.story,
+    }));
+    return done(rows);
+  },
+
+  async getNgoLeaderboard() {
+    const rows = rankDemands(state.entries, state.ngos, today()).map((d) => ({
+      rank: d.rank, entryId: d.entry.id, ngoId: d.entry.ngoId, ngoName: d.entry.ngoName, ngoCity: d.entry.ngoCity,
+      item: d.entry.item, remainingPaise: d.remainingPaise, score: d.score,
+      neglect: d.neglect, affordability: d.affordability, waiting: d.waiting,
+    }));
+    return done(rows);
+  },
+
+  listFundLedger: async () => done([...state.ledger].sort((a, b) => b.day.localeCompare(a.day))),
+
+  // ---------- Donor ----------
+  // Stands in for the donate Lambda: same checks (applyDonation) and the same fields written.
+
+  async donate({ target, entryId, amountPaise }) {
+    const user = need("Donor");
+    const donation: Donation = {
+      id: crypto.randomUUID(), donorId: user.id, donorName: user.name, target, amountPaise, status: "Paid",
+      createdAt: new Date().toISOString(),
+    };
+    if (target === "SantaFund") {
+      const problem = donationProblem(null, amountPaise);
+      if (problem) throw new Error(problem);
+      state.fund.balancePaise += amountPaise;
+      state.donations.unshift({ ...donation, entryLabel: "Santa Fund" });
+      state.ledger.unshift({ id: crypto.randomUUID(), type: "In", amountPaise, donationId: donation.id, note: `Gift from ${user.name}`, day: today() });
+      return done({ donationId: donation.id, fundBalancePaise: state.fund.balancePaise });
+    }
+    if (!entryId) throw new Error("Choose a wish or demand to give to.");
+    const entry = findEntry(entryId);
+    Object.assign(entry, applyDonation(entry, amountPaise, today()));
+    state.donations.unshift({ ...donation, entryId, entryLabel: `${entry.item}, ${entry.ngoName}` });
+    return done({ donationId: donation.id, entryId, amountRaisedPaise: entry.amountRaisedPaise, status: entry.status });
+  },
+
+  async listMyDonations() {
+    const user = need("Donor");
+    return done(state.donations.filter((d) => d.donorId === user.id));
+  },
 };
+
+function publicEntries(): Entry[] {
+  const approved = new Set(state.ngos.filter((n) => n.status === "Approved").map((n) => n.id));
+  return state.entries.filter((e) => approved.has(e.ngoId) && e.status !== "Cancelled");
+}
+
+/** A drawn stand-in for the seed's photos, which exist only as keys. Videos have none. */
+function samplePicture(key: string): string | null {
+  if (!key.includes("seed") || !/\.(jpe?g|png|webp)$/i.test(key)) return null;
+  const name = (key.split("/").pop() ?? "").replace(/^seed-|\.\w+$/g, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+<rect width="640" height="420" fill="#12463a"/><circle cx="520" cy="90" r="60" fill="#f2b134" opacity=".9"/>
+<path d="M0 330 Q160 270 320 320 T640 300 V420 H0Z" fill="#e9f1f2"/>
+<text x="40" y="190" font-family="sans-serif" font-size="44" font-weight="700" fill="#ffffff">${name}</text>
+<text x="40" y="236" font-family="sans-serif" font-size="24" fill="#e9f1f2">Sample photo</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}

@@ -26,3 +26,8 @@ export function describeDeadline(due: string, today: string): string {
   const count = Math.abs(left);
   return `${count} ${count === 1 ? "day" : "days"} ${left > 0 ? "left" : "late"}`;
 }
+
+/** The day the app treats as today: the admin's demo date when one is set, otherwise today in India. */
+export function currentDay(fund: { simulatedToday?: string | null }): string {
+  return fund.simulatedToday || todayIST();
+}
