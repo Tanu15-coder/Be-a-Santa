@@ -1,4 +1,5 @@
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { Notifications } from "../../components/Notifications";
 import { Loading, Notice, PageHeader } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
@@ -47,6 +48,7 @@ export function Dashboard() {
       {error && <Notice tone="bad">{error}</Notice>}
       {posted && <Notice tone="good">{posted} is posted. Donors can give to it now.</Notice>}
       <StatusNotice ngo={ngo} />
+      <Notifications />
       {SECTIONS.map(({ title, empty, statuses }) => {
         const shown = entries
           .filter((e) => statuses.includes(e.status))

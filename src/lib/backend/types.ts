@@ -134,6 +134,15 @@ export interface WishFeedRow {
   storyPoints: number;
 }
 
+/** A status update written by the notify Lambda from the Entry table's DynamoDB stream. */
+export interface AppNotification {
+  id: string;
+  text: string;
+  entryId?: string;
+  read: boolean;
+  createdAt: string;
+}
+
 /**
  * Everything the pages need from the server.
  * amplify.ts talks to AWS; mock.ts stands in with sample data when no backend is deployed.
@@ -187,4 +196,8 @@ export interface Backend {
   donate(input: DonateInput): Promise<DonateResult>;
   /** The logged-in donor's gifts, newest first. */
   listMyDonations(): Promise<Donation[]>;
+
+  // Logged-in donors and NGOs.
+  /** The logged-in user's notifications, newest first. */
+  listMyNotifications(): Promise<AppNotification[]>;
 }

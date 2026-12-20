@@ -32,6 +32,7 @@
     "@aws-sdk/client-dynamodb": "^3.1194.0",
     "@aws-sdk/client-rekognition": "^3.1194.0",
     "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@aws-sdk/util-dynamodb": "^3.996.11",
     "@eslint/compat": "~2.0.1",
     "@eslint/eslintrc": "~3.3.3",
     "@eslint/js": "~9.39.2",

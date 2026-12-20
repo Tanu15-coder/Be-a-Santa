@@ -252,4 +252,12 @@ export const amplifyBackend: Backend = {
     const rows = await everyPage((page) => client.models.Donation.listDonationByDonorId({ donorId }, page));
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(toDonation);
   },
+
+  async listMyNotifications() {
+    const userId = await myOwnerId();
+    const rows = await everyPage((page) => client.models.Notification.listNotificationByUserId({ userId }, page));
+    return rows
+      .map((n) => ({ id: n.id, text: n.text, entryId: n.entryId ?? undefined, read: n.read ?? false, createdAt: n.createdAt }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
 };

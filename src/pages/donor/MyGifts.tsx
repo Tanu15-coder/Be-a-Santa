@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/context";
+import { Notifications } from "../../components/Notifications";
 import { Loading, Notice, PageHeader, StatusPill } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
 import { backend, type Donation, type FundLedgerRow } from "../../lib/backend";
@@ -39,6 +40,8 @@ export function MyGifts() {
       <PageHeader tone="berry" title={`${user?.name ?? "Your"}'s gifts`} action={<Link className="button pub-button-gold" to="/wishes">Fulfil another wish</Link>}>
         Every gift, where it is now, and the delivery photo once it arrives.
       </PageHeader>
+
+      <Notifications />
 
       {data.donations.length === 0 ? (
         <Notice title="No gifts yet">

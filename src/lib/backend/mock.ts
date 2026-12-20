@@ -1,11 +1,12 @@
 import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, todayIST } from "../dates";
 import { applyDonation, donationProblem } from "../funding";
+import { buildNotifications, notifiableChange } from "../notify";
 import { payoutDue, planPayout } from "../payout";
 import { amountProblem, postingBlock, wishProblem } from "../rules";
 import { rankDemands, rankWishes } from "../scores";
 import { buildSeed } from "../seed";
-import type { Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
+import type { AppNotification, Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
 
 // Runs the pages on sample data in this browser. The payout and proof steps are
 // simplified stand-ins for the Lambdas described in the Build Spec, not a second implementation.
@@ -353,7 +354,32 @@ export const mockBackend: Backend = {
     const user = need("Donor");
     return done(state.donations.filter((d) => d.donorId === user.id));
   },
+
+  async listMyNotifications() {
+    const user = state.session;
+    if (!user) throw new Error("Please log in first.");
+    return done(mockNotifications(user.id));
+  },
 };
+
+/**
+ * The mock has no stream, so it shows the notification for each entry's current status:
+ * the same rows the notify Lambda would have written when the entry got there.
+ */
+function mockNotifications(userId: string): AppNotification[] {
+  const rows: AppNotification[] = [];
+  for (const entry of state.entries) {
+    const status = notifiableChange(undefined, entry);
+    if (!status) continue;
+    const owner = state.ngos.find((n) => n.id === entry.ngoId)?.owner;
+    const donors = state.donations.filter((d) => d.entryId === entry.id && d.status === "Paid").map((d) => d.donorId);
+    const when = entry.deliveredAt ?? entry.orderedAt ?? entry.fundedAt ?? entry.createdAt;
+    for (const row of buildNotifications(entry, status, owner, donors)) {
+      if (row.userId === userId) rows.push({ id: row.id, text: row.text, entryId: row.entryId, read: false, createdAt: when });
+    }
+  }
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 
 function publicEntries(): Entry[] {
   const approved = new Set(state.ngos.filter((n) => n.status === "Approved").map((n) => n.id));
