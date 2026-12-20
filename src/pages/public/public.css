@@ -44,6 +44,8 @@ main:has(> .night:first-child) { padding-top: 0; }
 .need-card { border-radius: 20px; padding: 1.4rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; min-width: 0; }
 .need-card-art { position: relative; display: grid; justify-items: center; }
 .need-card-art .item-art { width: 190px; }
+.need-card-art .pub-photo { height: 190px; aspect-ratio: auto; border-radius: 14px; }
+.need-card-art .story-badge { z-index: 1; }
 .story-badge { position: absolute; right: 0; top: 0; background: var(--snow); }
 .need-card-words { display: grid; gap: .2rem; align-content: start; }
 .need-card h3 { font-size: 1.65rem; }

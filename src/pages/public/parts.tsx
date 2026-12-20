@@ -48,7 +48,7 @@ export function WishCard({ wish }: { wish: WishLike }) {
   return (
     <article className={`need-card ${ITEM_TONE[wish.itemKeyword]}`}>
       <div className="need-card-art">
-        <ItemArt keyword={wish.itemKeyword} />
+        {wish.mediaKey && !isVideo(wish.mediaKey) ? <EntryPhoto mediaKey={wish.mediaKey} itemKeyword={wish.itemKeyword} alt={`${name}'s photo`} /> : <ItemArt keyword={wish.itemKeyword} />}
         {wish.mediaKey && <span className="story-badge">Story</span>}
       </div>
       <div className="need-card-words">
