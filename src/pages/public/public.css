@@ -130,6 +130,10 @@ main:has(> .night:first-child) { padding-top: 0; }
 .santa-pop { width: 250px; }
 .pub-give-form { display: grid; gap: 1rem; }
 .pub-give-go { width: 100%; }
+.pay { justify-items: center; text-align: center; }
+.pay[open] { display: grid; gap: .8rem; }
+.pay-mode { background: var(--marigold); color: var(--ink); font-weight: 700; border-radius: 999px; padding: .2rem 1rem; }
+.pay-qr { width: min(240px, 60vw); height: auto; border-radius: 14px; }
 .pub-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
 .pub-amount { min-height: 50px; font-weight: 700; padding: .4rem .5rem; border-radius: 10px; border: 2px solid var(--edge); background: var(--snow); color: var(--ink); cursor: pointer; }
 .pub-amount-all { grid-column: 1 / -1; background: var(--marigold); border-color: var(--marigold); }

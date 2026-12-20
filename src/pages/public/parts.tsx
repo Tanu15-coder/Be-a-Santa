@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/context";
 import { Field, Loading, Notice, Ribbon } from "../../components/ui";
@@ -14,6 +14,7 @@ import { donationProblem, MIN_DONATION_PAISE } from "../../lib/funding";
 import { formatRupees, parseRupees } from "../../lib/money";
 import { isOpen, remainingPaise } from "../../lib/scores";
 import type { Entry, ItemKeyword } from "../../types/models";
+import { DemoPayment } from "./DemoPayment";
 import { isDelivered, ITEM_TONE, type WishLike } from "./helpers";
 
 const isVideo = (key: string) => /\.mp4$/i.test(key);
@@ -187,6 +188,8 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
   const [amount, setAmount] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
   const [result, setResult] = useState<DonateResult | null>(null);
+  const [paying, setPaying] = useState(false);
+  const paid = useRef<DonateResult | null>(null);
   const { busy, error, run } = useAction();
 
   if (result) {
@@ -242,11 +245,7 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
           onSubmit={(event) => {
             event.preventDefault();
             if (amount === null || problem) return;
-            void run(async () => {
-              const next = await backend.donate({ target: target.kind, entryId: entry?.id, amountPaise: amount });
-              setResult(next);
-              onGiven?.(next);
-            });
+            setPaying(true);
           }}
         >
           <div className="pub-amounts" role="group" aria-label="Amount">
@@ -285,6 +284,25 @@ export function GivePanel({ target, onGiven }: { target: GiveTarget; onGiven?(re
             {left === null && ` At least ${formatRupees(MIN_DONATION_PAISE)}.`}
           </p>
         </form>
+      )}
+      {paying && amount !== null && (
+        <DemoPayment
+          amountPaise={amount}
+          pay={async () => {
+            paid.current = null;
+            await run(async () => {
+              paid.current = await backend.donate({ target: target.kind, entryId: entry?.id, amountPaise: amount });
+            });
+            return paid.current !== null;
+          }}
+          onDone={() => {
+            setPaying(false);
+            if (!paid.current) return;
+            setResult(paid.current);
+            onGiven?.(paid.current);
+          }}
+          onClose={() => setPaying(false)}
+        />
       )}
     </section>
   );
