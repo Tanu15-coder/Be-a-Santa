@@ -58,7 +58,7 @@
 - ⚖️ **Explainable Fairness Scoring:** Open NGO demands are ranked out of 100 using `Score = 50N + 30A + 20W` (**Neglect**, **Affordability**, **Waiting**) so smaller, overlooked NGOs surface above viral campaigns.
 - 🔒 **Server-Side Money Integrity:** Every amount is stored and computed in whole integer **paise** (`₹1 = 100 paise`). Statuses and balances mutate strictly inside AWS Lambda using DynamoDB atomic transactions, never from the browser.
 - 🏷️ **MRP & Cap Enforcement:** Approved NGOs are capped at 3 open demands (`₹50,000` max per demand, `₹5,000` max per wish) and must attach a product link with `unitPrice <= MRP`.
-- 🤖 **Automated Delivery Verification:** Uploaded proof photos go to Amazon S3 and trigger **Amazon Rekognition** (`DetectLabels`). Matching labels mark the entry `Delivered`; mismatches or videos are `Flagged` for human Admin review.
+- 🤖 **Automated Delivery Verification:** NGOs upload proof photos to Amazon S3 (`proof/*`) and call the `submitProof` GraphQL mutation, which invokes **Amazon Rekognition** (`DetectLabels`). Matching labels mark the entry `Delivered`; mismatches or videos are `Flagged` for human Admin review.
 - ⏱️ **Built-In Demo Clock:** Admin controls (`+1 day`, `+3 days`, `+15 days`, `Reset`) allow live testing of waiting-time score boosts, order/proof deadlines, and idempotent daily Santa Fund payouts.
 
 ---
@@ -100,7 +100,7 @@ flowchart LR
 2. **Priced Posting (`createEntry`):** Approved NGOs post a Demand or Wish with quantity, unit price, MRP, and product link; Lambda computes `amountAskedPaise = quantity * unitPricePaise`.
 3. **Funding & Deadlines (`donate`):** Donors fund a specific entry or the pooled Santa Fund. Once fully funded, DynamoDB atomically flips status to `Funded` and locks `orderBy (+3 days)` and `proofDue (+15 days)`.
 4. **Daily Allocation (`runSantaFundPayout`):** Triggered daily at `00:05 IST` via EventBridge (or manually by Admin), the engine scores open demands top-down, funds full amounts only, skips unaffordable ones, and records every movement in `FundLedger`.
-5. **Proof & Closure (`submitProof` + `reviewProof`):** NGOs mark items `Ordered` and upload delivery proof to S3 (`proof/`). Rekognition checks labels against the item keyword (`Blanket`, `Jacket`, `Shoes`, `Food`, etc.), auto-delivering matches and routing mismatches to Admin review.
+5. **Proof & Closure (`submitProof` + `reviewProof`):** NGOs mark items `Ordered`, upload delivery proof to S3 (`proof/*`), and invoke the `submitProof` AppSync mutation (no S3 event trigger). Rekognition checks labels against the item keyword (`Blanket`, `Jacket`, `Shoes`, `Food`, etc.), auto-delivering matches and routing mismatches to Admin review.
 
 ### Specifications
 
@@ -111,8 +111,8 @@ flowchart LR
 | **Payout Example** | `₹15,000` Pool → Funds **B** (`71.3`), skips **A** (`56.7`), funds **C** (`55.0`) | Leaves `₹9,000` in `FundState`; zero partial payouts |
 | **Posting Limits** | Max `3` open demands / NGO | `₹50,000` max demand, `₹5,000` max wish, `unitPrice <= MRP` |
 | **Fulfilment SLAs** | `orderBy: +3d`, `proofDue: +15d` | Computed in IST (`Asia/Kolkata`) via `FundState.simulatedToday` |
-| **Upload Limits** | `4 MB` photos/PDFs, `30 MB` MP4 videos | Validated client-side (`checkFile`) before S3 upload |
-| **Rekognition Threshold** | Up to `20` labels, `≥ 70%` confidence | `Other` keyword & `.mp4` videos always route to `Manual` review |
+| **Upload Limits** | `4 MB` photos/PDFs, `30 MB` MP4 videos (`proof`: JPG/PNG only) | Validated client-side (`checkFile`) before S3 upload; not re-checked server-side |
+| **Rekognition Threshold** | Up to `20` labels, `≥ 70%` confidence | `Other` keyword & video keys (`.mp4`, `.mov`, `.webm`) route to `Manual` review |
 
 ---
 
@@ -125,16 +125,20 @@ flowchart LR
 
 | Module | Layer / Path | Function | AWS Services |
 | :--- | :--- | :--- | :--- |
-| **Role-Based Auth** | `amplify/auth/`, `amplify/auth/post-confirmation/` | Donor, NGO, and Admin sign-up (`custom:role`) with `postConfirmation` group assignment | Amazon Cognito, Lambda |
+| **Role-Based Auth** | `amplify/auth/`, `amplify/auth/post-confirmation/` | Donor and NGO sign-up (`custom:role`) with `postConfirmation` group assignment; Admins added manually in Cognito | Amazon Cognito, Lambda |
 | **Data & Ledger** | `amplify/data/` | 7-model GraphQL schema (`Ngo`, `Entry`, `Donation`, `FundLedger`, `FundState`, `UserProfile`, `Notification`) | AWS AppSync, DynamoDB |
 | **Atomic Donations** | `amplify/functions/santa-api/` | Server-side whole-paise transactions, full-funding release, and `+3d` / `+15d` deadlines | Lambda, DynamoDB `TransactWriteItems` |
 | **Santa Fund Payout** | `amplify/functions/santa-api/` | Daily `00:05 IST` scheduled payout ranking open demands by `50N + 30A + 20W` | EventBridge, Lambda |
-| **Proof Verification** | `amplify/functions/santa-api/` | Automated delivery photo inspection (`DetectLabels` ≥70% confidence) vs. item keyword | Amazon S3, Amazon Rekognition |
+| **Proof Verification** | `amplify/functions/santa-api/` | Automated delivery photo inspection (`DetectLabels` ≥70% confidence) vs. item keyword via `submitProof` mutation | Amazon S3, Amazon Rekognition |
 | **Donor & Public Web** | `src/pages/public/`, `src/pages/donor/` | Wish feed, NGO directory, explainable leaderboard ("Why this rank"), Santa Fund, and `/me` timeline | Amplify Hosting, React + Vite |
 | **NGO & Admin Consoles** | `src/pages/ngo/`, `src/pages/admin/` | NGO registration, priced posting, approvals, flagged proof review, and Demo Clock | Amplify UI, S3 Storage |
-| **Rule Unit Tests** | `src/lib/rules.test.ts`, `src/lib/scores.test.ts` | Automated verification for paise formatting, IST dates, posting caps, file limits, and scoring (19 tests) | Vitest |
+| **Rule Unit Tests** | `src/lib/rules.test.ts`, `src/lib/scores.test.ts`, `src/lib/backend/convert.test.ts`, `src/lib/backend/mock.donor.test.ts` | Automated verification for paise formatting, IST dates, posting caps, file limits, scoring, converters, and mock donor flow (27 tests) | Vitest |
 
-> **Note:** `donate`, `runSantaFundPayout`, `submitProof` and the other GraphQL operations are all handled by a single Lambda, `amplify/functions/santa-api/`. The schema defines 7 models, but `amplify/backend.ts` currently grants `santa-api` access to 6 of the tables. `Notification` is not written to yet, and no DynamoDB Stream trigger is wired.
+> **Scope & Current Limits:**
+> - **2 Lambdas total:** `donate`, `runSantaFundPayout`, `submitProof`, and the other 6 GraphQL operations all run in one router Lambda (`amplify/functions/santa-api/`); `amplify/auth/post-confirmation/` handles Cognito group assignment.
+> - **Payments:** Donations are recorded directly as `status: "Paid"` in DynamoDB without a Razorpay checkout. (`razorpayOrderId` and `razorpayPaymentId` exist in the schema for future integration but are unused by `santa-api`.)
+> - **Notifications & Streams:** The schema defines 7 models, and `amplify/backend.ts` grants `santa-api` access to 6 tables (`Entry`, `Ngo`, `Donation`, `FundLedger`, `FundState`, `UserProfile`). `Notification` is schema-only (not written to yet), and no DynamoDB Streams trigger is wired.
+> - **Upload checks & deferred features:** File size validation runs client-side only (`checkFile`). Not built in this version: Textract bill check, automated deadline-overdue sweep, and the 26th monthly close.
 
 </details>
 
@@ -179,10 +183,12 @@ npm test
 **Expected output:**
 
 ```text
- ✓ src/lib/rules.test.ts   (money formatting, IST deadlines, posting caps, file validation)
- ✓ src/lib/scores.test.ts   (priority scoring)
- Test Files  2 passed (2)
-      Tests  19 passed (19)
+ ✓ src/lib/backend/convert.test.ts (4 tests)
+ ✓ src/lib/rules.test.ts (8 tests)
+ ✓ src/lib/scores.test.ts (11 tests)
+ ✓ src/lib/backend/mock.donor.test.ts (4 tests)
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
 ```
 
 ---
@@ -196,7 +202,7 @@ npm test
 
 | Issue | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| **Banner shows "Sample data. Nothing here is saved to AWS yet."** | `amplify_outputs.json` is missing or `src/lib/backend/index.ts` is still pointed at `mockBackend` | Run `npx ampx sandbox` and switch the backend export to the live Amplify client |
+| **Banner shows "Sample data. Nothing here is saved to AWS yet."** | `amplify_outputs.json` is missing locally | Run `npx ampx sandbox`; `src/lib/backend/index.ts` switches to the live Amplify client automatically (`usingMocks = !amplifyReady`) |
 | **Multi-table transaction fails in Lambda** | Amplify Data client does not expose raw DynamoDB `TransactWriteItems` | Pass DynamoDB table names as env vars in `amplify/backend.ts` and grant explicit IAM read/write policies |
 | **EventBridge fires at the wrong hour** | EventBridge cron schedules evaluate in UTC, not IST | Use `35 18 * * ? *` (UTC) for `00:05 IST` |
 | **Unexpected KMS charges in IAM Identity Center** | Multi-Region instance defaults to paid customer-managed KMS keys | Select **Single-Region instance** (`ap-south-1`) to use free AWS-owned encryption |
