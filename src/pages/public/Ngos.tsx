@@ -25,9 +25,9 @@ export function Ngos() {
       <PageHeader title="NGOs">Every organization here was checked by our team before it could post.</PageHeader>
       <form className="pub-filters" aria-label="Filter NGOs" onSubmit={(e) => e.preventDefault()}>
         <label>
-          Type
+          Who they care for
           <select value={type} onChange={(e) => setType(e.target.value as NgoType | "")}>
-            <option value="">Any type</option>
+            <option value="">Everyone</option>
             {Object.entries(NGO_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -40,7 +40,7 @@ export function Ngos() {
         </label>
         <label className="check">
           <input type="checkbox" checked={only80G} onChange={(e) => setOnly80G(e.target.checked)} />
-          80G tax benefit
+          Gives 80G tax receipts
         </label>
       </form>
 

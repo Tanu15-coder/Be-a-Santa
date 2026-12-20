@@ -5,8 +5,8 @@ import { useAction, useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { formatRupees, parseRupees } from "../../lib/money";
 import { amountProblem, countOpenDemands, isWebLink, MAX_DEMAND_PAISE, MAX_OPEN_DEMANDS, MAX_WISH_PAISE, postingBlock } from "../../lib/rules";
-import { ITEM_KEYWORDS, type EntryKind, type ItemKeyword } from "../../types/models";
-import { AGE_GROUPS } from "./labels";
+import { BENEFICIARY_GROUPS, ITEM_KEYWORDS, type BeneficiaryGroup, type EntryKind, type ItemKeyword } from "../../types/models";
+import { AGE_GROUPS, BENEFICIARY_GROUP_LABEL } from "./labels";
 
 async function loadPosting() {
   const [ngo, entries] = await Promise.all([backend.getMyNgo(), backend.listMyEntries()]);
@@ -48,9 +48,10 @@ function EntryForm({ kind }: { kind: EntryKind }) {
   const isWish = kind === "Wish";
   const [form, setForm] = useState({
     item: "", itemKeyword: "Blanket" as ItemKeyword, quantity: "1", unitPrice: "", mrp: "", priceLink: "",
-    firstName: "", ageGroup: AGE_GROUPS[2], story: "",
+    firstName: "", ageGroup: AGE_GROUPS[2], beneficiaryGroup: "Children" as BeneficiaryGroup, story: "",
   });
-  const [media, setMedia] = useState<File[]>([]);
+  const [photo, setPhoto] = useState<File[]>([]);
+  const [video, setVideo] = useState<File[]>([]);
   const [consent, setConsent] = useState(false);
   const [checked, setChecked] = useState(false);
   const { busy, error, run } = useAction();
@@ -73,6 +74,7 @@ function EntryForm({ kind }: { kind: EntryKind }) {
         ? "The price for one can't be more than the MRP."
         : null,
     priceLink: isWebLink(form.priceLink.trim()) ? null : "Paste the full link to the product, starting with https://",
+    photo: !isWish || photo.length ? null : "Add a photo of the person. Every wish needs one.",
   };
   const show = (key: keyof typeof problems) => (checked ? problems[key] : null);
 
@@ -81,7 +83,8 @@ function EntryForm({ kind }: { kind: EntryKind }) {
     setChecked(true);
     if (Object.values(problems).some(Boolean) || overCap || !unitPricePaise || !mrpPaise) return;
     void run(async () => {
-      const mediaKey = isWish && media.length ? await backend.upload(media[0], "wish-media") : undefined;
+      const mediaKey = isWish ? await backend.upload(photo[0], "wish-media") : undefined;
+      const videoKey = isWish && video.length ? await backend.upload(video[0], "wish-media") : undefined;
       const entry = await backend.createEntry({
         kind,
         item: form.item.trim(),
@@ -91,7 +94,8 @@ function EntryForm({ kind }: { kind: EntryKind }) {
         mrpPaise,
         priceLink: form.priceLink.trim(),
         ...(isWish && {
-          beneficiaryFirstName: form.firstName.trim(), ageGroup: form.ageGroup, story: form.story.trim(), mediaKey,
+          beneficiaryFirstName: form.firstName.trim(), ageGroup: form.ageGroup, beneficiaryGroup: form.beneficiaryGroup,
+          story: form.story.trim(), mediaKey, videoKey,
         }),
       });
       navigate("/ngo", { state: { posted: entry.item } });
@@ -116,10 +120,18 @@ function EntryForm({ kind }: { kind: EntryKind }) {
               {(p) => <select {...p} value={form.ageGroup} onChange={set("ageGroup")}>{AGE_GROUPS.map((a) => <option key={a}>{a}</option>)}</select>}
             </Field>
           </div>
+          <Field label="They are" hint="Donors filter wishes by this.">
+            {(p) => (
+              <select {...p} value={form.beneficiaryGroup} onChange={set("beneficiaryGroup")}>
+                {BENEFICIARY_GROUPS.map((g) => <option key={g} value={g}>{BENEFICIARY_GROUP_LABEL[g]}</option>)}
+              </select>
+            )}
+          </Field>
           <Field label="Their story" hint="Why this matters to them. Leave out surnames, schools and addresses.">
             {(p) => <textarea {...p} required maxLength={500} value={form.story} onChange={set("story")} />}
           </Field>
-          <FilePicker label="Photo or video (optional)" rule="media" files={media} onChange={setMedia} />
+          <FilePicker label="Photo" rule="photo" files={photo} onChange={setPhoto} error={show("photo")} />
+          <FilePicker label="Video story (optional)" rule="video" files={video} onChange={setVideo} />
           <label className="check">
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>We have consent, from a guardian if they are under 18, to share this publicly.</span>

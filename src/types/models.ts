@@ -4,7 +4,11 @@
 
 export type Role = "Donor" | "NGO" | "Admin";
 
-export type NgoType = "Orphanage" | "OldAgeHome" | "Shelter" | "General";
+export type NgoType = "Orphanage" | "OldAgeHome" | "SpeciallyAbled" | "Shelter" | "General";
+
+/** Who a wish is for. The wish feed filters on it. */
+export const BENEFICIARY_GROUPS = ["Children", "Elderly", "SpeciallyAbled", "Homeless", "Other"] as const;
+export type BeneficiaryGroup = (typeof BENEFICIARY_GROUPS)[number];
 export type NgoStatus = "Pending" | "Approved" | "Rejected" | "Suspended";
 
 export interface Ngo {
@@ -72,8 +76,12 @@ export interface Entry {
   mrpPaise: number;
   beneficiaryFirstName?: string;
   ageGroup?: string;
+  beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
+  /** The wish's photo. Every new wish has one. */
   mediaKey?: string;
+  /** An optional video story. */
+  videoKey?: string;
   status: EntryStatus;
   /** Dates are ISO strings; day-only fields are YYYY-MM-DD. */
   createdAt: string;

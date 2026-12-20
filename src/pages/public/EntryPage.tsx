@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { Loading, Notice, Ribbon, StatusPill } from "../../components/ui";
+import { Loading, Notice, Ribbon, StatusPill, StoredFile } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { formatRupees } from "../../lib/money";
@@ -48,6 +48,7 @@ function EntryView({ id }: { id: string }) {
         </div>
         {isWish && <p className="pub-item">{entry.item}</p>}
         {entry.story && <p className="pub-story-big">{entry.story}</p>}
+        {isWish && entry.videoKey && <StoredFile fileKey={entry.videoKey} label={`${entry.beneficiaryFirstName}'s video story`} />}
 
         <dl className="facts">
           <dt>Price</dt>

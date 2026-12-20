@@ -10,13 +10,13 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import { DetectLabelsCommand, RekognitionClient } from "@aws-sdk/client-rekognition";
-import type { Entry, EntryKind, FundState, ItemKeyword, Ngo } from "../../../src/types/models";
+import type { BeneficiaryGroup, Entry, EntryKind, FundState, ItemKeyword, Ngo } from "../../../src/types/models";
 import { addDays, currentDay } from "../../../src/lib/dates";
 import { applyDonation, donationProblem } from "../../../src/lib/funding";
 import { formatRupees } from "../../../src/lib/money";
 import { payoutDue, planPayout } from "../../../src/lib/payout";
 import { isVideoKey, proofCheck } from "../../../src/lib/proof";
-import { amountProblem, postingBlock } from "../../../src/lib/rules";
+import { amountProblem, postingBlock, wishProblem } from "../../../src/lib/rules";
 import { rankDemands, rankWishes } from "../../../src/lib/scores";
 
 // Every rule from the Build Spec in one Lambda, routed by the GraphQL field name.
@@ -106,7 +106,8 @@ const isConditionFailure = (e: unknown) =>
 async function createEntry(event: AppSyncResolverEvent<Args>) {
   const a = event.arguments as {
     kind: EntryKind; item: string; itemKeyword: ItemKeyword; quantity: number; unitPricePaise: number;
-    priceLink: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; story?: string; mediaKey?: string;
+    priceLink: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; beneficiaryGroup?: BeneficiaryGroup;
+    story?: string; mediaKey?: string; videoKey?: string;
   };
   const ngo = await myNgo(event);
   const mine = (await scan<Entry>(T.entry)).filter((e) => e.ngoId === ngo.id);
@@ -117,7 +118,7 @@ async function createEntry(event: AppSyncResolverEvent<Args>) {
     (!Number.isInteger(a.unitPricePaise) || a.unitPricePaise < 100 ? "The price must be at least ₹1." : null) ??
     (a.unitPricePaise > a.mrpPaise ? `The price can't be above the MRP of ${formatRupees(a.mrpPaise)}.` : null) ??
     amountProblem(a.kind, amountAskedPaise) ??
-    (a.kind === "Wish" && !a.beneficiaryFirstName?.trim() ? "A wish needs the child's or person's first name." : null);
+    (a.kind === "Wish" ? wishProblem(a) : null);
   if (problem) throw new Error(problem);
 
   const entry = {
@@ -126,7 +127,8 @@ async function createEntry(event: AppSyncResolverEvent<Args>) {
     kind: a.kind, item: a.item.trim(), itemKeyword: a.itemKeyword, quantity: a.quantity,
     unitPricePaise: a.unitPricePaise, mrpPaise: a.mrpPaise, priceLink: a.priceLink,
     amountAskedPaise, amountRaisedPaise: 0, status: "Open",
-    beneficiaryFirstName: a.beneficiaryFirstName, ageGroup: a.ageGroup, story: a.story, mediaKey: a.mediaKey,
+    beneficiaryFirstName: a.beneficiaryFirstName, ageGroup: a.ageGroup, beneficiaryGroup: a.beneficiaryGroup,
+    story: a.story, mediaKey: a.mediaKey, videoKey: a.videoKey,
     ...stamp("Entry"),
   };
   await db.send(
@@ -392,7 +394,8 @@ async function getWishFeed(event: AppSyncResolverEvent<Args>) {
     .map((w) => ({
       rank: w.rank, entryId: w.entry.id, ngoId: w.entry.ngoId, ngoName: w.entry.ngoName, ngoCity: w.entry.ngoCity,
       item: w.entry.item, itemKeyword: w.entry.itemKeyword, beneficiaryFirstName: w.entry.beneficiaryFirstName,
-      ageGroup: w.entry.ageGroup, story: w.entry.story, mediaKey: w.entry.mediaKey,
+      ageGroup: w.entry.ageGroup, beneficiaryGroup: w.entry.beneficiaryGroup, story: w.entry.story,
+      mediaKey: w.entry.mediaKey, videoKey: w.entry.videoKey,
       amountAskedPaise: w.entry.amountAskedPaise, amountRaisedPaise: w.entry.amountRaisedPaise,
       remainingPaise: w.remainingPaise, score: w.score,
       remainingPoints: w.remaining, waitingPoints: w.waiting, storyPoints: w.story,

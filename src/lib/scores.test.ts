@@ -47,7 +47,7 @@ describe("wish feed score", () => {
     expect(feed.every((w) => w.entry.status === "Open" || w.entry.status === "PartlyFunded")).toBe(true);
     // Largest remaining is the ₹2,400 football wish, so it gets no points for remaining.
     const football = feed.find((w) => w.entry.item === "Football and shoes")!;
-    expect([football.remaining, football.waiting, football.story, football.score]).toEqual([0, 14, 0, 14]);
+    expect([football.remaining, football.waiting, football.story, football.score]).toEqual([0, 14, 10, 24]);
     // Sahil: ₹400 left of the largest ₹2,400, 9 days, has a photo.
     const sahil = feed.find((w) => w.entry.beneficiaryFirstName === "Sahil")!;
     expect([sahil.remaining, sahil.waiting, sahil.story, sahil.score]).toEqual([58.3, 6, 10, 74.3]);

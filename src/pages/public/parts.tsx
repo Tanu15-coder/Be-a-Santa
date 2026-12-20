@@ -47,7 +47,7 @@ export function WishCard({ wish }: { wish: WishLike }) {
       <div className="pub-card-body">
         <div className="tag-head">
           <h3>{name}{wish.ageGroup && <span className="pub-age">, {wish.ageGroup}</span>}</h3>
-          {wish.mediaKey && <span className="pub-badge">Story</span>}
+          {wish.videoKey && <span className="pub-badge">Video</span>}
         </div>
         <p className="pub-item">{wish.item}</p>
         {wish.story && <p className="pub-story">{wish.story}</p>}

@@ -1,5 +1,5 @@
 import type { PayoutLine } from "../payout";
-import type { Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
+import type { BeneficiaryGroup, Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
 export type SignUpRole = Exclude<Role, "Admin">;
 
@@ -33,8 +33,10 @@ export interface EntryInput {
   priceLink: string;
   beneficiaryFirstName?: string;
   ageGroup?: string;
+  beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
   mediaKey?: string;
+  videoKey?: string;
 }
 
 export type UploadFolder = "ngo-docs" | "wish-media" | "proof";
@@ -119,8 +121,10 @@ export interface WishFeedRow {
   itemKeyword: ItemKeyword;
   beneficiaryFirstName?: string;
   ageGroup?: string;
+  beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
   mediaKey?: string;
+  videoKey?: string;
   amountAskedPaise: number;
   amountRaisedPaise: number;
   remainingPaise: number;

@@ -8,7 +8,8 @@ import { santaApi } from "../functions/santa-api/resource";
 
 const schema = a
   .schema({
-    NgoType: a.enum(["Orphanage", "OldAgeHome", "Shelter", "General"]),
+    NgoType: a.enum(["Orphanage", "OldAgeHome", "SpeciallyAbled", "Shelter", "General"]),
+    BeneficiaryGroup: a.enum(["Children", "Elderly", "SpeciallyAbled", "Homeless", "Other"]),
     NgoStatus: a.enum(["Pending", "Approved", "Rejected", "Suspended"]),
     EntryKind: a.enum(["Demand", "Wish"]),
     EntryStatus: a.enum(["Open", "PartlyFunded", "Funded", "Ordered", "Delivered", "Closed", "Flagged", "Cancelled"]),
@@ -83,8 +84,10 @@ const schema = a
         mrpPaise: a.integer().required(),
         beneficiaryFirstName: a.string(),
         ageGroup: a.string(),
+        beneficiaryGroup: a.ref("BeneficiaryGroup"),
         story: a.string(),
         mediaKey: a.string(),
+        videoKey: a.string(),
         status: a.ref("EntryStatus").required(),
         fundedAt: a.string(),
         orderBy: a.string(),
@@ -190,8 +193,10 @@ const schema = a
       itemKeyword: a.ref("ItemKeyword").required(),
       beneficiaryFirstName: a.string(),
       ageGroup: a.string(),
+      beneficiaryGroup: a.ref("BeneficiaryGroup"),
       story: a.string(),
       mediaKey: a.string(),
+      videoKey: a.string(),
       amountAskedPaise: a.integer().required(),
       amountRaisedPaise: a.integer().required(),
       remainingPaise: a.integer().required(),
@@ -214,8 +219,10 @@ const schema = a
         mrpPaise: a.integer().required(),
         beneficiaryFirstName: a.string(),
         ageGroup: a.string(),
+        beneficiaryGroup: a.ref("BeneficiaryGroup"),
         story: a.string(),
         mediaKey: a.string(),
+        videoKey: a.string(),
       })
       .returns(a.ref("Entry"))
       .authorization((allow) => [allow.group("NGO")])

@@ -2,7 +2,7 @@ import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, todayIST } from "../dates";
 import { applyDonation, donationProblem } from "../funding";
 import { payoutDue, planPayout } from "../payout";
-import { amountProblem, postingBlock } from "../rules";
+import { amountProblem, postingBlock, wishProblem } from "../rules";
 import { rankDemands, rankWishes } from "../scores";
 import { buildSeed } from "../seed";
 import type { Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
@@ -206,6 +206,7 @@ export const mockBackend: Backend = {
     const problem =
       postingBlock(ngo, state.entries.filter((e) => e.ngoId === ngo.id), input.kind) ??
       amountProblem(input.kind, amount) ??
+      (input.kind === "Wish" ? wishProblem(input) : null) ??
       (input.unitPricePaise > input.mrpPaise ? "The price for one can't be more than the MRP." : null);
     if (problem) throw new Error(problem);
     const entry: Entry = {
@@ -304,7 +305,8 @@ export const mockBackend: Backend = {
     const rows = rankWishes(state.entries, today(), state.ngos).map((w) => ({
       rank: w.rank, entryId: w.entry.id, ngoId: w.entry.ngoId, ngoName: w.entry.ngoName, ngoCity: w.entry.ngoCity,
       item: w.entry.item, itemKeyword: w.entry.itemKeyword, beneficiaryFirstName: w.entry.beneficiaryFirstName,
-      ageGroup: w.entry.ageGroup, story: w.entry.story, mediaKey: w.entry.mediaKey,
+      ageGroup: w.entry.ageGroup, beneficiaryGroup: w.entry.beneficiaryGroup, story: w.entry.story,
+      mediaKey: w.entry.mediaKey, videoKey: w.entry.videoKey,
       amountAskedPaise: w.entry.amountAskedPaise, amountRaisedPaise: w.entry.amountRaisedPaise,
       remainingPaise: w.remainingPaise, score: w.score,
       remainingPoints: w.remaining, waitingPoints: w.waiting, storyPoints: w.story,
