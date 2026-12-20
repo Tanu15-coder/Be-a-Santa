@@ -24,11 +24,9 @@ function WhoGave({ gifts }: { gifts: NgoGift[] }) {
         {gifts.map((g) => (
           <li key={g.id}>
             <span>
-              <strong>{g.donorName}</strong>
-              {g.donorRef && <span className="soft"> Donor ID {g.donorRef}</span>}
-              <span className="soft">, <span className="nowrap">{formatDay(g.givenOn)}</span></span>
+              <strong>{g.donorName}</strong> gave <strong>{formatRupees(g.amountPaise)}</strong> on <span className="nowrap">{formatDay(g.givenOn)}</span>
+              {g.donorRef && <><br /><span className="soft nowrap">ID {g.donorRef}</span></>}
             </span>
-            <strong>{formatRupees(g.amountPaise)}</strong>
           </li>
         ))}
       </ul>
