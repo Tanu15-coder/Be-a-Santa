@@ -15,7 +15,7 @@
 
 ---
 
-**Be a Santa** is a serverless, need-ranked winter giving platform built on **AWS Amplify Gen 2** for [AWS Winter Hacks (WeMakeDevs)](https://www.wemakedevs.org/aws/winter). Grassroots NGOs post priced winter needs with MRP proof, donors give directly or pool into the **Santa Fund**, a daily fairness algorithm allocates funds without partial payouts, and **Amazon Rekognition** verifies delivery photos before closing the loop.
+**Be a Santa** is a serverless, need-ranked winter giving platform built on **AWS Amplify Gen 2** for [AWS Winter Hacks (WeMakeDevs)](https://www.wemakedevs.org/aws/winter). Grassroots NGOs post priced winter needs with a product photo and proof of the price, donors give directly or pool into the **Santa Fund**, a daily fairness algorithm allocates funds without partial payouts, and **Amazon Rekognition** checks delivery photos, and **Amazon Textract** reads NGO certificates before an admin approves them.
 
 > *Winter aid should go to the highest verified need, not the saddest story on social media.*
 
@@ -23,7 +23,7 @@
 
 | | |
 |:---|:---|
-| 🌐 **Live App** | `[Paste AWS Amplify Hosting URL]` |
+| 🌐 **Live App** | https://main.d2w1qn6ca92wqy.amplifyapp.com |
 | 🎬 **Demo Video (< 3 min)** | `[Paste YouTube Public/Unlisted URL]` |
 
 ---
@@ -32,10 +32,10 @@
 
 | | Step | What happens |
 |:---:|:---|:---|
-| **1** | 🏠 **Verified NGOs** | Grassroots NGOs sign up, upload registration docs, and wait for Admin approval before posting. |
-| **2** | 🏷️ **MRP-Priced Needs** | Approved NGOs post demands with quantity, unit price and a product link. Listings are capped at verified MRP. |
+| **1** | 🏠 **Verified NGOs** | Grassroots NGOs sign up, upload registration docs, and wait for Admin approval before posting. Amazon Textract compares the certificates with what the NGO typed. |
+| **2** | 🏷️ **MRP-Priced Needs** | Approved NGOs post a product photo, quantity and price, with a product link and price screenshot, or a shop bill. The unit price can't be above the MRP entered. |
 | **3** | 🎁 **Fair Santa Fund** | Donors give directly or pool into the Santa Fund. A daily run pays out **full amounts only**, ranked by need. |
-| **4** | 📸 **AI Photo Proof** | NGOs upload delivery photos and Amazon Rekognition checks them before the entry is closed. |
+| **4** | 📸 **AI Photo Proof** | NGOs upload delivery photos and Amazon Rekognition checks them. Doubtful ones go to an admin. |
 
 ---
 
@@ -57,8 +57,11 @@
 
 - ⚖️ **Explainable Fairness Scoring:** Open NGO demands are ranked out of 100 using `Score = 50N + 30A + 20W` (**Neglect**, **Affordability**, **Waiting**) so smaller, overlooked NGOs surface above viral campaigns.
 - 🔒 **Server-Side Money Integrity:** Every amount is stored and computed in whole integer **paise** (`₹1 = 100 paise`). Statuses and balances mutate strictly inside AWS Lambda using DynamoDB atomic transactions, never from the browser.
-- 🏷️ **MRP & Cap Enforcement:** Approved NGOs are capped at 3 open demands (`₹50,000` max per demand, `₹5,000` max per wish) and must attach a product link with `unitPrice <= MRP`.
-- 🤖 **Automated Delivery Verification:** Uploaded proof photos go to Amazon S3 and trigger **Amazon Rekognition** (`DetectLabels`). Matching labels mark the entry `Delivered`; mismatches or videos are `Flagged` for human Admin review.
+- 🏷️ **MRP & Cap Enforcement:** Approved NGOs are capped at 3 open demands (`₹50,000` max per demand, `₹5,000` max per wish) and must attach a product photo, plus a link and price screenshot (online items) or a bill (shop items), with `unitPrice <= MRP`.
+- 🤖 **Automated Delivery Verification:** Proof photos go to Amazon S3, and `submitProof` checks them with **Amazon Rekognition** (`DetectLabels`). Matching labels mark the entry `Delivered`; mismatches or videos are `Flagged` for human Admin review.
+- 📄 **Document Checks:** **Amazon Textract** reads NGO certificates and shows the admin which typed details match. The admin still decides, and the PAN stays private to the NGO and admins.
+- 🔔 **In-App Updates:** A DynamoDB Stream on the Entry table triggers a `notify` Lambda that updates the NGO and each donor when a need is funded, ordered, delivered or flagged.
+- 👥 **Clear for Both Sides:** NGOs see who gave to each post by name and short donor ID, never email. Donors see what they gave, to whom, its status and the delivery photo.
 - ⏱️ **Built-In Demo Clock:** Admin controls (`+1 day`, `+3 days`, `+15 days`, `Reset`) allow live testing of waiting-time score boosts, order/proof deadlines, and idempotent daily Santa Fund payouts.
 
 ---
@@ -71,7 +74,7 @@ Score = 50·N  +  30·A  +  20·W
 
 | Factor | Weight | Meaning |
 |:---|:---:|:---|
-| **N**: Neglect | `50` | Prioritizes underfunded grassroots NGOs |
+| **N**: Neglect | `50` | How little of the NGO's list has been completed |
 | **A**: Affordability | `30` | Closes smaller urgent needs faster |
 | **W**: Waiting time | `20` | Boosts open demands, capped at 30 days |
 
@@ -96,8 +99,8 @@ flowchart LR
     C -. "fully funded" .-> E
 ```
 
-1. **Onboarding (`Cognito` + `Admin Approvals`):** NGOs sign up under the `NGO` group, upload registration docs to S3 (`ngo-docs/`), and wait for Admin approval before posting.
-2. **Priced Posting (`createEntry`):** Approved NGOs post a Demand or Wish with quantity, unit price, MRP, and product link; Lambda computes `amountAskedPaise = quantity * unitPricePaise`.
+1. **Onboarding (`Cognito` + `Admin Approvals`):** NGOs sign up under the `NGO` group, upload registration docs to S3 (`ngo-docs/`), and wait for Admin approval before posting. Textract reads the documents to help the admin check them.
+2. **Priced Posting (`createEntry`):** Approved NGOs post a Demand or Wish with a product photo, quantity, unit price, MRP, and a product link with a price screenshot, or a shop bill; Lambda computes `amountAskedPaise = quantity * unitPricePaise`.
 3. **Funding & Deadlines (`donate`):** Donors fund a specific entry or the pooled Santa Fund. Once fully funded, DynamoDB atomically flips status to `Funded` and locks `orderBy (+3 days)` and `proofDue (+15 days)`.
 4. **Daily Allocation (`runSantaFundPayout`):** Triggered daily at `00:05 IST` via EventBridge (or manually by Admin), the engine scores open demands top-down, funds full amounts only, skips unaffordable ones, and records every movement in `FundLedger`.
 5. **Proof & Closure (`submitProof` + `reviewProof`):** NGOs mark items `Ordered` and upload delivery proof to S3 (`proof/`). Rekognition checks labels against the item keyword (`Blanket`, `Jacket`, `Shoes`, `Food`, etc.), auto-delivering matches and routing mismatches to Admin review.
@@ -107,7 +110,7 @@ flowchart LR
 | Parameter | Specification | Notes |
 | :--- | :--- | :--- |
 | **NGO Demand Score** | `50N + 30A + 20W` | `N` = Neglect, `A` = Affordability, `W` = Waiting (capped at 30 days) |
-| **Wish Feed Score** | `70R + 20W + 10S` | `R` = Remaining ratio, `W` = Waiting, `S` = Media bonus |
+| **Wish Feed Score** | `70R + 20W + 10S` | `R` = Closeness to completion, `W` = Waiting, `S` = Photo bonus |
 | **Payout Example** | `₹15,000` Pool → Funds **B** (`71.3`), skips **A** (`56.7`), funds **C** (`55.0`) | Leaves `₹9,000` in `FundState`; zero partial payouts |
 | **Posting Limits** | Max `3` open demands / NGO | `₹50,000` max demand, `₹5,000` max wish, `unitPrice <= MRP` |
 | **Fulfilment SLAs** | `orderBy: +3d`, `proofDue: +15d` | Computed in IST (`Asia/Kolkata`) via `FundState.simulatedToday` |
@@ -119,7 +122,7 @@ flowchart LR
 ## 📊 Platform Modules
 
 <details>
-<summary><b>Click to expand all 8 modules</b></summary>
+<summary><b>Click to expand all 10 modules</b></summary>
 
 <br/>
 
@@ -132,9 +135,11 @@ flowchart LR
 | **Proof Verification** | `amplify/functions/santa-api/` | Automated delivery photo inspection (`DetectLabels` ≥70% confidence) vs. item keyword | Amazon S3, Amazon Rekognition |
 | **Donor & Public Web** | `src/pages/public/`, `src/pages/donor/` | Wish feed, NGO directory, explainable leaderboard ("Why this rank"), Santa Fund, and `/me` timeline | Amplify Hosting, React + Vite |
 | **NGO & Admin Consoles** | `src/pages/ngo/`, `src/pages/admin/` | NGO registration, priced posting, approvals, flagged proof review, and Demo Clock | Amplify UI, S3 Storage |
-| **Rule Unit Tests** | `src/lib/rules.test.ts`, `src/lib/scores.test.ts` | Automated verification for paise formatting, IST dates, posting caps, file limits, and scoring (19 tests) | Vitest |
+| **Document Checks** | `amplify/functions/santa-api/textract.ts`, `src/lib/docCheck.ts` | Reads NGO certificates and compares them with the typed details | Amazon S3, Amazon Textract |
+| **Notifications** | `amplify/functions/notify/` | In-app updates for the NGO and donors when an entry changes status | DynamoDB Streams, Lambda |
+| **Rule Unit Tests** | `src/lib/*.test.ts` | Automated verification for paise formatting, IST dates, posting caps, file limits, scoring, payouts, document checks and notifications (51 tests) | Vitest |
 
-> **Note:** `donate`, `runSantaFundPayout`, `submitProof` and the other GraphQL operations are all handled by a single Lambda, `amplify/functions/santa-api/`. The schema defines 7 models, but `amplify/backend.ts` currently grants `santa-api` access to 6 of the tables. `Notification` is not written to yet, and no DynamoDB Stream trigger is wired.
+> **Note:** `donate`, `runSantaFundPayout`, `submitProof` and the other GraphQL operations are all handled by a single Lambda, `amplify/functions/santa-api/`. There are two more Lambdas: `notify` (triggered by the Entry table's DynamoDB Stream, and the only one that writes `Notification` rows) and `post-confirmation`. Donations in this prototype are test payments, so no real money moves.
 
 </details>
 
@@ -162,7 +167,7 @@ npm install
 npx ampx sandbox --profile <your-aws-sso-profile>
 ```
 
-This provisions an isolated copy of Cognito, AppSync, DynamoDB, S3, and Lambda in `ap-south-1` and writes `amplify_outputs.json` locally.
+This provisions an isolated copy of Cognito, AppSync, DynamoDB, S3, and Lambda in `ap-south-1` and writes `amplify_outputs.json` locally. Run `npm run seed` to load the demo data.
 
 ### 3. Run the Frontend Locally
 
@@ -176,14 +181,7 @@ npm run dev
 npm test
 ```
 
-**Expected output:**
-
-```text
- ✓ src/lib/rules.test.ts   (money formatting, IST deadlines, posting caps, file validation)
- ✓ src/lib/scores.test.ts   (priority scoring)
- Test Files  2 passed (2)
-      Tests  19 passed (19)
-```
+All 51 tests should pass.
 
 ---
 
@@ -196,7 +194,7 @@ npm test
 
 | Issue | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| **Banner shows "Sample data. Nothing here is saved to AWS yet."** | `amplify_outputs.json` is missing or `src/lib/backend/index.ts` is still pointed at `mockBackend` | Run `npx ampx sandbox` and switch the backend export to the live Amplify client |
+| **Banner shows "Sample data. Nothing here is saved to AWS yet."** | `amplify_outputs.json` is missing so the site is using its built-in demo data | Run `npx ampx sandbox`, then restart `npm run dev` |
 | **Multi-table transaction fails in Lambda** | Amplify Data client does not expose raw DynamoDB `TransactWriteItems` | Pass DynamoDB table names as env vars in `amplify/backend.ts` and grant explicit IAM read/write policies |
 | **EventBridge fires at the wrong hour** | EventBridge cron schedules evaluate in UTC, not IST | Use `35 18 * * ? *` (UTC) for `00:05 IST` |
 | **Unexpected KMS charges in IAM Identity Center** | Multi-Region instance defaults to paid customer-managed KMS keys | Select **Single-Region instance** (`ap-south-1`) to use free AWS-owned encryption |
