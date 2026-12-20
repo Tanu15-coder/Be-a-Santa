@@ -209,7 +209,6 @@ All 51 tests should pass.
 In accordance with **AWS Winter Hacks** submission guidelines, our team used:
 
 - **Claude Code:** Scaffolding TypeScript schemas, Amplify Gen 2 functions, frontend pages, and unit tests.
-- **Google Gemini:** Architecture auditing, submission documentation, README generation, and demo video scripting.
 
 ---
 
