@@ -1,9 +1,14 @@
 import type { Entry, FundState, Ngo, Role } from "../../types/models";
+import type { Donation, FundLedgerRow } from "./types";
 
 // Amplify returns null for every empty field. The pages expect empty fields to be missing.
 
-function withoutNulls(row: object): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(row).filter(([, value]) => value != null));
+type WithoutNulls<T> = { [K in keyof T as null extends T[K] ? never : K]: T[K] } & {
+  [K in keyof T as null extends T[K] ? K : never]?: NonNullable<T[K]>;
+};
+
+export function withoutNulls<T extends object>(row: T): WithoutNulls<T> {
+  return Object.fromEntries(Object.entries(row).filter(([, value]) => value != null)) as WithoutNulls<T>;
 }
 
 /** A new registration has no status or counters until an admin or the server sets them. */
@@ -16,6 +21,9 @@ export function toNgo(row: object): Ngo {
 }
 
 export const toEntry = (row: object) => withoutNulls(row) as unknown as Entry;
+
+export const toDonation = (row: object) => withoutNulls(row) as unknown as Donation;
+export const toLedgerRow = (row: object) => withoutNulls(row) as unknown as FundLedgerRow;
 
 export const toFundState = (row: object | null): FundState => ({ balancePaise: 0, ...withoutNulls(row ?? {}) });
 

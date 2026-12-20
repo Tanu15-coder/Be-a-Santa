@@ -131,7 +131,7 @@ export interface WishFeedRow {
 }
 
 /**
- * Everything the auth, NGO and admin pages need from the server.
+ * Everything the pages need from the server.
  * amplify.ts talks to AWS; mock.ts stands in with sample data when no backend is deployed.
  * Methods throw an Error whose message can be shown to the user.
  */

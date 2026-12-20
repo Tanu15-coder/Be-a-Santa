@@ -2,7 +2,8 @@ import * as auth from "aws-amplify/auth";
 import { generateClient } from "aws-amplify/data";
 import { getUrl, uploadData } from "aws-amplify/storage";
 import type { Schema } from "../../../amplify/data/resource";
-import { roleFromGroups, toEntry, toFundState, toNgo } from "./convert";
+import type { Entry, Ngo } from "../../types/models";
+import { roleFromGroups, toDonation, toEntry, toFundState, toLedgerRow, toNgo, withoutNulls } from "./convert";
 import type { Backend, SessionUser, SignUpInput } from "./types";
 
 // The real backend: Cognito for login, AppSync for data and S3 for files.
@@ -73,13 +74,40 @@ async function ensureProfile(user: SessionUser) {
 /** Set after registering, because the owner index can take a moment to include a new NGO. */
 let registered: { owner: string; ngoId: string } | null = null;
 
-async function findMyNgo() {
+/** How the server names the logged-in user in owner fields. */
+async function myOwnerId() {
   const { userId, username } = await auth.getCurrentUser();
-  const owner = `${userId}::${username}`;
+  return `${userId}::${username}`;
+}
+
+async function findMyNgo() {
+  const owner = await myOwnerId();
   if (registered?.owner === owner) return askOptional(client.models.Ngo.get({ id: registered.ngoId }));
   const [ngo] = await askOptional(client.models.Ngo.listNgoByOwner({ owner }));
   return ngo ?? null;
 }
+
+// ---------- Public pages ----------
+
+/** Visitors who aren't logged in read public data with the API key. */
+async function asVisitor(): Promise<{ authMode: "userPool" | "apiKey" }> {
+  const { tokens } = await auth.fetchAuthSession();
+  return { authMode: tokens ? "userPool" : "apiKey" };
+}
+
+async function approvedNgos(): Promise<Ngo[]> {
+  const mode = await asVisitor();
+  const rows = await everyPage((page) => client.models.Ngo.listNgoByStatus({ status: "Approved" }, { ...page, ...mode }));
+  return rows.map(toNgo);
+}
+
+async function approvedNgo(id: string): Promise<Ngo | null> {
+  const row = await askOptional(client.models.Ngo.get({ id }, await asVisitor()));
+  const ngo = row && toNgo(row);
+  return ngo?.status === "Approved" ? ngo : null;
+}
+
+const isPublic = (entry: Entry) => entry.status !== "Cancelled";
 
 // ---------- Files ----------
 
@@ -160,8 +188,7 @@ export const amplifyBackend: Backend = {
   async registerNgo(input) {
     if (await findMyNgo()) throw new Error("You have already registered an organization.");
     const ngo = await ask(client.models.Ngo.create(input));
-    const { userId, username } = await auth.getCurrentUser();
-    registered = { owner: `${userId}::${username}`, ngoId: ngo.id };
+    registered = { owner: await myOwnerId(), ngoId: ngo.id };
     return toNgo(ngo);
   },
 
@@ -186,7 +213,43 @@ export const amplifyBackend: Backend = {
   setNgoStatus: async (id, status) => toNgo(await ask(client.models.Ngo.update({ id, status }))),
   reviewProof: async (entryId, approve) => toEntry(await ask(client.mutations.reviewProof({ entryId, approve }))),
 
-  getFundState: async () => toFundState(await askOptional(client.models.FundState.get({ id: "main" }))),
+  getFundState: async () => toFundState(await askOptional(client.models.FundState.get({ id: "main" }, await asVisitor()))),
   setDemoDate: async (date) => toFundState(await ask(client.mutations.setDemoDate({ date }))),
   runSantaFundPayout: (force) => ask(client.mutations.runSantaFundPayout({ force })),
+
+  listApprovedNgos: approvedNgos,
+  getNgo: approvedNgo,
+
+  async listPublicEntries() {
+    const mode = await asVisitor();
+    const [ngos, rows] = await Promise.all([
+      approvedNgos(),
+      everyPage((page) => client.models.Entry.list({ ...page, ...mode })),
+    ]);
+    const approved = new Set(ngos.map((n) => n.id));
+    return rows.map(toEntry).filter((e) => isPublic(e) && approved.has(e.ngoId));
+  },
+
+  async getEntry(id) {
+    const row = await askOptional(client.models.Entry.get({ id }, await asVisitor()));
+    const entry = row && toEntry(row);
+    return entry && isPublic(entry) && (await approvedNgo(entry.ngoId)) ? entry : null;
+  },
+
+  getWishFeed: async () => (await ask(client.queries.getWishFeed({}, await asVisitor()))).map(withoutNulls),
+  getNgoLeaderboard: async () => ask(client.queries.getNgoLeaderboard(await asVisitor())),
+
+  async listFundLedger() {
+    const mode = await asVisitor();
+    const rows = await everyPage((page) => client.models.FundLedger.list({ ...page, ...mode }));
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(toLedgerRow);
+  },
+
+  donate: async (input) => withoutNulls(await ask(client.mutations.donate(input))),
+
+  async listMyDonations() {
+    const donorId = await myOwnerId();
+    const rows = await everyPage((page) => client.models.Donation.listDonationByDonorId({ donorId }, page));
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(toDonation);
+  },
 };
