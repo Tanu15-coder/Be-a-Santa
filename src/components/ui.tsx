@@ -3,31 +3,28 @@ import { backend } from "../lib/backend";
 import { formatRupees } from "../lib/money";
 import { checkFile, fileAccept, fileHint, type FileRule } from "../lib/rules";
 import type { EntryStatus } from "../types/models";
+import { KnitStrip } from "./winter/KnitStrip";
+import { Reindeer } from "./winter/Reindeer";
 
-/** tone puts the header on a full-width coloured band, as on the public pages. */
-export function PageHeader({ title, children, action, tone, extra }: { title: string; children?: ReactNode; action?: ReactNode; tone?: "gold" | "berry" | "pine"; extra?: ReactNode }) {
-  const inner = (
-    <>
-      <div className="page-header">
-        <div>
-          <h1>{title}</h1>
-          {children && <p>{children}</p>}
-        </div>
-        {action}
-      </div>
-      {extra}
-    </>
-  );
-  if (!tone) return <header className="page-header-plain">{inner}</header>;
+export function PageHeader({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <header className={`page-band page-band-${tone}`}>
-      <div className="page-band-inner">{inner}</div>
+    <header className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {action}
     </header>
   );
 }
 
 export function Loading() {
-  return <p className="loading" role="status">Loading…</p>;
+  return (
+    <div className="loading" role="status">
+      <Reindeer pose="trotting" />
+      <p>On the way…</p>
+    </div>
+  );
 }
 
 type Tone = "info" | "good" | "warn" | "bad";
@@ -37,6 +34,38 @@ export function Notice({ tone = "info", title, children }: { tone?: Tone; title?
     <div className={`notice notice-${tone}`} role={tone === "bad" ? "alert" : "status"}>
       {title && <strong>{title}</strong>}
       {children && <div>{children}</div>}
+    </div>
+  );
+}
+
+export function Trouble({ message, onRetry }: { message: string; onRetry(): Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="notice notice-bad notice-retry" role="alert">
+      <span>{message}</span>
+      <button
+        type="button"
+        className="button button-quiet button-small"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void onRetry().finally(() => setBusy(false));
+        }}
+      >
+        {busy ? "Trying…" : "Retry"}
+      </button>
+    </div>
+  );
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty" role="status">
+      <Reindeer pose="sleeping" />
+      <div>
+        <h2>{title}</h2>
+        {children && <p>{children}</p>}
+      </div>
     </div>
   );
 }
@@ -56,22 +85,11 @@ export function StatusPill({ status }: { status: EntryStatus }) {
   return <span className={`pill pill-${status.toLowerCase()}`}>{STATUS_LABEL[status]}</span>;
 }
 
-/** Funding progress drawn as a ribbon; the bow ties itself when the entry is fully funded. */
 export function Ribbon({ raisedPaise, askedPaise }: { raisedPaise: number; askedPaise: number }) {
   const percent = askedPaise > 0 ? Math.min(100, Math.floor((raisedPaise / askedPaise) * 100)) : 0;
   return (
     <div className="ribbon-wrap">
-      <div
-        className="ribbon"
-        role="progressbar"
-        aria-label="Funding"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        data-full={percent === 100}
-      >
-        <span style={{ width: `${percent}%` }} />
-      </div>
+      <KnitStrip percent={percent} />
       <p>
         <strong>{formatRupees(raisedPaise)}</strong> of {formatRupees(askedPaise)}
       </p>
@@ -102,7 +120,6 @@ export function Field({
   );
 }
 
-/** Picks files and checks their size and type. Uploading happens when the form is saved. */
 export function FilePicker({
   label, rule, files, onChange, multiple = false, error,
 }: {
@@ -136,7 +153,7 @@ export function FilePicker({
             <ul className="file-list">
               {files.map((file, index) => (
                 <li key={`${file.name}-${index}`}>
-                  {file.name}
+                  <span>{file.name}</span>
                   <button type="button" className="link" onClick={() => onChange(files.filter((_, i) => i !== index))}>
                     Remove<span className="sr-only"> {file.name}</span>
                   </button>
@@ -150,7 +167,6 @@ export function FilePicker({
   );
 }
 
-/** Shows a stored photo or video, or a link for other files. */
 export function StoredFile({ fileKey, label }: { fileKey: string; label: string }) {
   const [url, setUrl] = useState<string | null>();
   useEffect(() => {
@@ -169,7 +185,7 @@ export function StoredFile({ fileKey, label }: { fileKey: string; label: string 
   if (/\.(jpe?g|png|webp)$/i.test(fileKey)) return <img className="media" src={url} alt={label} />;
   if (/\.mp4$/i.test(fileKey)) return <video className="media" src={url} controls aria-label={label} />;
   return (
-    <a href={url} target="_blank" rel="noreferrer">
+    <a className="file-link" href={url} target="_blank" rel="noreferrer">
       Open {label.toLowerCase()}
     </a>
   );

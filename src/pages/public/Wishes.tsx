@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { Loading, Notice, PageHeader } from "../../components/ui";
+import { Link } from "react-router-dom";
+import { Empty, Loading, Trouble } from "../../components/ui";
 import { useLoad } from "../../components/useLoad";
+import { Hero } from "../../components/winter/Decor";
+import { Reindeer } from "../../components/winter/Reindeer";
+import { countPhrase } from "../../components/words";
 import { backend } from "../../lib/backend";
 import { parseRupees } from "../../lib/money";
 import { BENEFICIARY_GROUPS, type BeneficiaryGroup } from "../../types/models";
@@ -11,7 +15,7 @@ import { WishCard } from "./parts";
 const unique = (values: (string | undefined)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
 
 export function Wishes() {
-  const { data, error } = useLoad(() => backend.getWishFeed());
+  const { data, error, reload } = useLoad(() => backend.getWishFeed());
   const [group, setGroup] = useState<BeneficiaryGroup | "">("");
   const [age, setAge] = useState("");
   const [city, setCity] = useState("");
@@ -30,11 +34,15 @@ export function Wishes() {
       (!video || Boolean(r.videoKey)),
   );
   const filtered = Boolean(group || age || city || limitPaise || video);
+  const title = data ? countPhrase(data.length, "wish is waiting", "wishes are waiting", "Every wish is funded") : "Wishes";
 
   return (
     <>
-      <PageHeader title="Wishes" tone="gold"
-        extra={
+      <Hero title={title} kicker="Be someone's Santa">
+        <p>The ones closest to coming true are first.</p>
+      </Hero>
+      <div className="peek">
+        <Reindeer pose="peeking" />
         <form className="pub-filters" aria-label="Filter wishes" onSubmit={(e) => e.preventDefault()}>
           <label>
             Who to help
@@ -63,31 +71,27 @@ export function Wishes() {
               <option value="under">Up to</option>
               <option value="over">At least</option>
             </select>
-            <input
-              aria-label="Amount in rupees" inputMode="decimal" placeholder="₹ any amount"
-              value={amount} onChange={(e) => setAmount(e.target.value)}
-            />
+            <input aria-label="Amount in rupees" inputMode="decimal" placeholder="₹ any amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </fieldset>
           <label className="check">
             <input type="checkbox" checked={video} onChange={(e) => setVideo(e.target.checked)} />
             Has a video story
           </label>
         </form>
-        }
-      >
-        Wishes closest to coming true are first.
-      </PageHeader>
+      </div>
 
-      {error && <Notice tone="bad">{error}</Notice>}
+      {error && <Trouble message={error} onRetry={reload} />}
       {!data && !error && <Loading />}
       {data && rows.length === 0 && (
-        <Notice title={filtered ? "No wishes match" : "Every wish is fully funded"}>
-          {filtered ? "Try fewer filters." : "Check back soon, or give to the Santa Fund."}
-        </Notice>
+        <Empty title={filtered ? "No wishes match" : "Every wish is fully funded"}>
+          {filtered ? "Try fewer filters." : <>Check back soon, or <Link to="/santa-fund">give to the Santa Fund</Link>.</>}
+        </Empty>
       )}
-      <div className="pub-grid">
-        {rows.map((row) => <WishCard key={row.entryId} wish={rowToWish(row)} />)}
-      </div>
+      {rows.length > 0 && (
+        <div className="pub-grid pub-rise">
+          {rows.map((row) => <WishCard key={row.entryId} wish={rowToWish(row)} />)}
+        </div>
+      )}
     </>
   );
 }

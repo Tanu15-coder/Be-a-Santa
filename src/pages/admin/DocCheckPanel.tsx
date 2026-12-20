@@ -19,7 +19,6 @@ const RESULT: Record<DocFieldResult, { label: string; pill: string }> = {
   NotGiven: { label: "Not typed", pill: "" },
 };
 
-const left = { textAlign: "left" } as const;
 const DARPAN_SEARCH = "https://ngodarpan.gov.in/";
 
 /** Textract's reading of the documents next to what the NGO typed. The admin still decides. */
@@ -30,7 +29,7 @@ export function DocCheckPanel({ ngo, onChange }: { ngo: Ngo; onChange(): Promise
 
   return (
     <section className="stack">
-      <h4>Automatic document check (Amazon Textract)</h4>
+      <h3>Automatic document check (Amazon Textract)</h3>
       {!check ? (
         <p className="soft">Not checked yet.</p>
       ) : check.status === "Unreadable" ? (
@@ -42,14 +41,14 @@ export function DocCheckPanel({ ngo, onChange }: { ngo: Ngo; onChange(): Promise
               ? "Everything they typed was found in their documents."
               : "Some details differ or are missing. Look at the documents before approving."}
           </Notice>
-          <table>
+          <table className="needs">
             <thead>
-              <tr>{["Detail", "They typed", "Textract found", "Result"].map((h) => <th key={h} scope="col" style={left}>{h}</th>)}</tr>
+              <tr>{["Detail", "They typed", "Textract found", "Result"].map((h) => <th key={h} scope="col">{h}</th>)}</tr>
             </thead>
             <tbody>
               {check.fields.map((f) => (
                 <tr key={f.field}>
-                  <th scope="row" style={left}>{FIELD_LABEL[f.field]}</th>
+                  <th scope="row">{FIELD_LABEL[f.field]}</th>
                   <td>{f.typed ?? "–"}</td>
                   <td>{f.found ?? "–"}</td>
                   <td>

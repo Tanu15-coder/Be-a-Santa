@@ -1,0 +1,25 @@
+main:has(> .gate) { padding: 0; }
+.site:has(.gate) .footer { padding-top: 2.5rem; }
+.site:has(.gate) .footer > .drift { display: none; }
+.gate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: calc(100vh - 110px); }
+.gate-night { position: relative; isolation: isolate; overflow: hidden; background: var(--pine); color: var(--snow); display: grid; align-items: end; justify-items: center; }
+.gate-night .drift { height: 90px; color: var(--snow); z-index: 0; }
+.gate-art { position: sticky; bottom: 24px; z-index: 2; display: grid; justify-items: center; gap: .9rem; padding: 3rem 20px 1.5rem; }
+.gate-art .character { width: min(34vw, 380px); }
+.gate-art .santa-gate { width: min(32vw, 350px); }
+.gate-form { display: grid; gap: 1.6rem; align-content: center; padding: 3rem clamp(20px, 5vw, 80px) 4rem; }
+.gate-form > * { width: 100%; max-width: 600px; min-width: 0; }
+.password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
+.password button { min-width: 76px; min-height: 48px; border: 2px solid var(--pine); border-radius: 10px; background: var(--mint); color: var(--pine); font-weight: 700; cursor: pointer; }
+.password button:hover { background: var(--pine); color: var(--snow); }
+.gate-night[data-eyes="covered"] .hoof-left, .gate-night[data-eyes="peek"] .hoof-left { transform: translate(23px, -91px); }
+.gate-night[data-eyes="covered"] .hoof-right { transform: translate(-23px, -91px); }
+.gate-night[data-eyes="peek"] .hoof-right { transform: translate(-10px, -56px); }
+
+@media (max-width: 860px) {
+  .gate { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .gate-art { position: static; padding: 1.2rem 20px .6rem; gap: .7rem; }
+  .gate-art .character, .gate-art .santa-gate { width: 150px; }
+  .gate-night .drift { height: 40px; color: var(--frost); }
+  .gate-form { padding: 1.5rem 20px 4rem; }
+}

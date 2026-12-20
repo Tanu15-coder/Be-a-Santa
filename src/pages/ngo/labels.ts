@@ -1,4 +1,4 @@
-import type { BeneficiaryGroup, NgoType } from "../../types/models";
+import type { BeneficiaryGroup, Entry, NgoType } from "../../types/models";
 
 export const NGO_TYPES: Record<NgoType, string> = {
   Orphanage: "Orphanage",
@@ -17,3 +17,5 @@ export const BENEFICIARY_GROUP_LABEL: Record<BeneficiaryGroup, string> = {
 };
 
 export const AGE_GROUPS = ["0 to 4", "5 to 8", "9 to 12", "13 to 17", "18 to 59", "60 and over"];
+
+export const taskDue = (entry: Entry) => (entry.status === "Funded" ? entry.orderBy : entry.proofDue);

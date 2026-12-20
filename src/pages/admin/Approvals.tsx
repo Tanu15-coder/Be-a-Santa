@@ -1,5 +1,9 @@
-import { Loading, Notice, PageHeader, StoredFile } from "../../components/ui";
+import { useState } from "react";
+import { Loading, Notice, PageHeader, StoredFile, Trouble } from "../../components/ui";
 import { useAction, useLoad } from "../../components/useLoad";
+import { ConfirmDialog } from "../../components/winter/ConfirmDialog";
+import { Stitched } from "../../components/winter/Decor";
+import { countPhrase } from "../../components/words";
 import { backend } from "../../lib/backend";
 import type { Ngo, NgoStatus } from "../../types/models";
 import { NGO_TYPES } from "../ngo/labels";
@@ -7,30 +11,23 @@ import { DocCheckPanel } from "./DocCheckPanel";
 
 export function Approvals() {
   const { data: ngos, error, reload } = useLoad(backend.listNgos);
-  if (!ngos) return error ? <Notice tone="bad">{error}</Notice> : <Loading />;
+  if (!ngos) return error ? <Trouble message={error} onRetry={reload} /> : <Loading />;
 
   const pending = ngos.filter((n) => n.status === "Pending");
   const others = ngos.filter((n) => n.status !== "Pending");
   return (
-    <div className="stack">
-      <PageHeader title="NGO approvals">
+    <>
+      <PageHeader title={countPhrase(pending.length, "NGO is waiting", "NGOs are waiting", "No NGOs are waiting")}>
         Textract reads each NGO's documents and compares them with what they typed. Check the flags and the Darpan ID,
         then approve. Approved NGOs can post right away.
       </PageHeader>
-      {error && <Notice tone="bad">{error}</Notice>}
-      <section className="stack">
-        <h2>Waiting for approval ({pending.length})</h2>
-        {pending.length ? (
-          pending.map((ngo) => <PendingNgo key={ngo.id} ngo={ngo} onChange={reload} />)
-        ) : (
-          <p className="soft">No registrations are waiting.</p>
-        )}
-      </section>
-      <section className="stack">
-        <h2>Registered NGOs</h2>
+      {error && <Trouble message={error} onRetry={reload} />}
+      {pending.map((ngo) => <PendingNgo key={ngo.id} ngo={ngo} onChange={reload} />)}
+      <section className="stack" aria-labelledby="registered">
+        <Stitched id="registered">Registered NGOs</Stitched>
         {others.length ? others.map((ngo) => <NgoRow key={ngo.id} ngo={ngo} onChange={reload} />) : <p className="soft">None yet.</p>}
       </section>
-    </div>
+    </>
   );
 }
 
@@ -45,11 +42,12 @@ function careSummary(ngo: Ngo): string {
 
 function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
   const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
   const decide = (status: NgoStatus) => run(async () => { await backend.setNgoStatus(ngo.id, status); await onChange(); });
   return (
     <article className="panel">
       <div>
-        <h3>{ngo.name}</h3>
+        <h2>{ngo.name}</h2>
         <p className="soft">{NGO_TYPES[ngo.type]} in {ngo.city}</p>
       </div>
       <p>{ngo.about}</p>
@@ -62,7 +60,7 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
         <dt>In their care</dt><dd>{careSummary(ngo)}</dd>
         <dt>80G status</dt><dd>{ngo.has80G ? "Yes, check the certificate" : "No"}</dd>
       </dl>
-      <h4>Documents</h4>
+      <h3>Documents</h3>
       {ngo.docKeys.length ? (
         ngo.docKeys.map((key, i) => <StoredFile key={key} fileKey={key} label={`Document ${i + 1}`} />)
       ) : (
@@ -76,19 +74,26 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
         <button
           className="button button-quiet"
           disabled={busy}
-          onClick={() => window.confirm(`Reject ${ngo.name}? They won't be able to post.`) && void decide("Rejected")}
+          onClick={() => setAsking(true)}
         >
           Reject
         </button>
       </div>
+      {asking && (
+        <ConfirmDialog title={`Reject ${ngo.name}?`} confirmLabel="Reject" onConfirm={() => void decide("Rejected")} onClose={() => setAsking(false)}>
+          <p>They won't be able to post. You can approve them later.</p>
+        </ConfirmDialog>
+      )}
     </article>
   );
 }
 
 function NgoRow({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
   const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
   const blocked = ngo.status !== "Approved";
   const next: NgoStatus = blocked ? "Approved" : "Suspended";
+  const change = () => run(async () => { await backend.setNgoStatus(ngo.id, next); await onChange(); });
   return (
     <article className="panel panel-row">
       <div>
@@ -101,14 +106,16 @@ function NgoRow({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
         <button
           className="link"
           disabled={busy}
-          onClick={() => {
-            if (!blocked && !window.confirm(`Suspend ${ngo.name}? They won't be able to post until you restore them.`)) return;
-            void run(async () => { await backend.setNgoStatus(ngo.id, next); await onChange(); });
-          }}
+          onClick={() => (blocked ? void change() : setAsking(true))}
         >
           {!blocked ? "Suspend" : ngo.status === "Rejected" ? "Approve" : "Restore"}<span className="sr-only"> {ngo.name}</span>
         </button>
       </div>
+      {asking && (
+        <ConfirmDialog title={`Suspend ${ngo.name}?`} confirmLabel="Suspend" onConfirm={() => void change()} onClose={() => setAsking(false)}>
+          <p>They won't be able to post until you restore them.</p>
+        </ConfirmDialog>
+      )}
     </article>
   );
 }
