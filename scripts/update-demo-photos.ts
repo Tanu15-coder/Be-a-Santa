@@ -54,16 +54,17 @@ async function findApiId(): Promise<string> {
 const apiId = await findApiId();
 const table = (name: string) => `${name}-${apiId}-NONE`;
 
-function update(tableName: string, id: string, fields: Record<string, unknown>) {
+/** raisedBefore stops the write if someone gave to the entry after it was read. */
+function update(tableName: string, id: string, fields: Record<string, unknown>, raisedBefore?: number) {
   const names = Object.keys(fields);
   return db.send(
     new UpdateCommand({
       TableName: table(tableName),
       Key: { id },
-      ConditionExpression: "attribute_exists(id)",
+      ConditionExpression: raisedBefore === undefined ? "attribute_exists(id)" : "amountRaisedPaise = :raisedBefore",
       UpdateExpression: `SET ${names.map((n, i) => `#k${i} = :v${i}`).join(", ")}, updatedAt = :now`,
       ExpressionAttributeNames: Object.fromEntries(names.map((n, i) => [`#k${i}`, n])),
-      ExpressionAttributeValues: { ...Object.fromEntries(names.map((n, i) => [`:v${i}`, fields[n]])), ":now": new Date().toISOString() },
+      ExpressionAttributeValues: { ...Object.fromEntries(names.map((n, i) => [`:v${i}`, fields[n]])), ":now": new Date().toISOString(), ":raisedBefore": raisedBefore },
     }),
   );
 }
@@ -89,7 +90,7 @@ for (const entry of seed.entries) {
     fields.mrpPaise = Math.max(entry.mrpPaise, live.unitPricePaise);
   }
   console.log(`${entry.id} (${live.item} -> ${entry.item}): photo + link${untouched ? " + price" : ", price kept (it has real gifts or a new status)"}`);
-  if (apply) await update("Entry", entry.id, fields);
+  if (apply) await update("Entry", entry.id, fields, untouched ? raisedBefore : undefined);
 }
 
 for (const [giftId, entryId] of Object.entries(GIFTS)) {
