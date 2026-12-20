@@ -1,3 +1,4 @@
+import type { PayoutLine } from "../payout";
 import type { Entry, EntryKind, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
 export type SignUpRole = Exclude<Role, "Admin">;
@@ -38,12 +39,7 @@ export interface EntryInput {
 
 export type UploadFolder = "ngo-docs" | "wish-media" | "proof";
 
-export interface PayoutLine {
-  entryId: string;
-  item: string;
-  ngoName: string;
-  amountPaise: number;
-}
+export type { PayoutLine } from "../payout";
 
 export interface PayoutResult {
   /** False when today's payout had already run and it wasn't forced. */

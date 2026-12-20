@@ -1,6 +1,7 @@
 import { mockEntries, mockFund, mockNgos } from "../../mocks/data";
 import type { Entry, FundState, Ngo } from "../../types/models";
-import { addDays, daysBetween, todayIST } from "../dates";
+import { todayIST } from "../dates";
+import { payoutDue, planPayout } from "../payout";
 import { amountProblem, postingBlock } from "../rules";
 import type { Backend, PayoutResult, SessionUser } from "./types";
 
@@ -228,36 +229,11 @@ export const mockBackend: Backend = {
 
   async runSantaFundPayout(force) {
     need("Admin");
-    if (!force && state.fund.lastPayoutDay === today()) return done({ ran: false, funded: [], skipped: [] });
-    const open = state.entries.filter((e) => {
-      const ngo = findNgo(e.ngoId);
-      return (
-        e.kind === "Demand" && (e.status === "Open" || e.status === "PartlyFunded") && ngo.status === "Approved"
-      );
-    });
-    const remaining = (e: Entry) => e.amountAskedPaise - e.amountRaisedPaise;
-    const largest = Math.max(1, ...open.map(remaining));
-    const score = (e: Entry) => {
-      const ngo = findNgo(e.ngoId);
-      const neglect = 1 - ngo.demandsCompleted / Math.max(1, ngo.demandsTotal);
-      const waited = Math.min(Math.max(0, daysBetween(e.createdAt, today())) / 30, 1);
-      return 50 * neglect + 30 * (1 - remaining(e) / largest) + 20 * waited;
-    };
-    const result: PayoutResult = { ran: true, funded: [], skipped: [] };
-    for (const entry of [...open].sort((a, b) => score(b) - score(a))) {
-      const amount = remaining(entry);
-      const line = { entryId: entry.id, item: entry.item, ngoName: entry.ngoName, amountPaise: amount };
-      if (amount > state.fund.balancePaise) {
-        result.skipped.push(line);
-        continue;
-      }
-      state.fund.balancePaise -= amount;
-      Object.assign(entry, {
-        amountRaisedPaise: entry.amountAskedPaise, status: "Funded", fundedAt: today(),
-        orderBy: addDays(today(), 3), proofDue: addDays(today(), 15),
-      });
-      result.funded.push(line);
-    }
+    if (!payoutDue(state.fund, today(), force)) return done({ ran: false, funded: [], skipped: [] });
+    const plan = planPayout(state.entries, state.ngos, state.fund.balancePaise, today());
+    for (const entry of state.entries) Object.assign(entry, plan.updates[entry.id]);
+    state.fund.balancePaise = plan.balanceAfterPaise;
+    const result: PayoutResult = { ran: true, funded: plan.funded, skipped: plan.skipped };
     state.fund.lastPayoutDay = today();
     return done(result);
   },
