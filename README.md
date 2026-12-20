@@ -150,7 +150,7 @@ flowchart LR
 ### Prerequisites
 
 - **Node.js `>= 20.20.0`** and **npm `>= 10.8.0`**
-- **AWS CLI** configured via **IAM Identity Center** (`ap-south-1`)
+- **AWS CLI** signed in with an **IAM user** profile (`ap-south-1`), for example with `aws login` or `aws configure`
 - **Git**
 
 ### 1. Clone the Repository
@@ -164,7 +164,7 @@ npm install
 ### 2. Deploy Your Personal Amplify Gen 2 Cloud Sandbox
 
 ```bash
-npx ampx sandbox --profile <your-aws-sso-profile>
+npx ampx sandbox --profile <your-aws-profile>
 ```
 
 This provisions an isolated copy of Cognito, AppSync, DynamoDB, S3, and Lambda in `ap-south-1` and writes `amplify_outputs.json` locally. Run `npm run seed` to load the demo data.
