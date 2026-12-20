@@ -26,7 +26,7 @@ export function Home() {
   return (
     <div className="pub-home">
       <section className="pub-hero">
-        <p className="pub-kicker">Jaipur and Karauli, this winter</p>
+        <p className="pub-kicker">This winter, across India</p>
         <h1>Be a Santa for someone this winter</h1>
         <p>
           Children, elders and shelters post one thing they need, priced up front. You give any amount, and a photo
