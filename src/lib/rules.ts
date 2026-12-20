@@ -1,5 +1,5 @@
 import type { Entry, EntryKind, Ngo } from "../types/models";
-import { formatPaise } from "./money";
+import { formatRupees } from "./money";
 
 // The server checks all of these again in createEntry and submitProof.
 export const MAX_OPEN_DEMANDS = 3;
@@ -10,11 +10,10 @@ const MB = 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const VIDEO_TYPES = ["video/mp4"];
 
-export type FileRule = "document" | "bill" | "photo" | "media";
+export type FileRule = "document" | "photo" | "media";
 
 const FILE_RULES: Record<FileRule, { types: string[]; hint: string }> = {
   document: { types: [...PHOTO_TYPES, "application/pdf"], hint: "JPG, PNG, WebP or PDF, up to 4 MB" },
-  bill: { types: [...PHOTO_TYPES, "application/pdf"], hint: "JPG, PNG, WebP or PDF, up to 4 MB" },
   photo: { types: PHOTO_TYPES, hint: "JPG, PNG or WebP, up to 4 MB" },
   media: { types: [...PHOTO_TYPES, ...VIDEO_TYPES], hint: "Photo up to 4 MB, or MP4 video up to 30 MB" },
 };
@@ -41,8 +40,8 @@ export function countOpenDemands(entries: Entry[]): number {
 /** Why this NGO can't post right now, or null if it can. */
 export function postingBlock(ngo: Ngo, entries: Entry[], kind: EntryKind): string | null {
   if (ngo.status === "Pending") return "You can post once an admin approves your registration.";
+  if (ngo.status === "Rejected") return "You can't post because your registration was not approved.";
   if (ngo.status === "Suspended") return "Posting is paused because your account is suspended.";
-  if (ngo.proofOverdue) return "Posting is paused until an admin clears your overdue proof.";
   if (kind === "Demand" && countOpenDemands(entries) >= MAX_OPEN_DEMANDS) {
     return `You already have ${MAX_OPEN_DEMANDS} open demands. You can post another when one is fully funded.`;
   }
@@ -52,7 +51,7 @@ export function postingBlock(ngo: Ngo, entries: Entry[], kind: EntryKind): strin
 export function amountProblem(kind: EntryKind, amountPaise: number): string | null {
   const cap = kind === "Demand" ? MAX_DEMAND_PAISE : MAX_WISH_PAISE;
   if (amountPaise <= cap) return null;
-  return `This comes to ${formatPaise(amountPaise)}. A ${kind.toLowerCase()} can ask for at most ${formatPaise(cap)}.`;
+  return `This comes to ${formatRupees(amountPaise)}. A ${kind.toLowerCase()} can ask for at most ${formatRupees(cap)}.`;
 }
 
 export function isWebLink(text: string): boolean {

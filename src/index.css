@@ -115,7 +115,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 2.25rem 1.25rem 5rem; }
 .pill-funded { background: var(--berry); color: var(--snow); }
 .pill-ordered { background: #fdebc0; }
 .pill-delivered, .pill-closed, .pill-approved { background: #d5eddd; color: #14532f; }
-.pill-flagged, .pill-suspended, .pill-overdue { background: var(--ink); color: var(--snow); }
+.pill-flagged, .pill-suspended, .pill-rejected { background: var(--ink); color: var(--snow); }
 .pill-pending { background: #fdebc0; }
 
 /* Ribbon: funding progress */

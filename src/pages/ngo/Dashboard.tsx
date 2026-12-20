@@ -36,8 +36,8 @@ export function Dashboard() {
         action={
           canPost && (
             <div className="row">
-              {!demandBlock && <Link className="button button-quiet" to="/ngo/post/demand">Post a demand</Link>}
-              <Link className="button" to="/ngo/post/wish">Post a wish</Link>
+              {!demandBlock && <Link className="button button-quiet" to="/ngo/new">Post a demand</Link>}
+              <Link className="button" to="/ngo/new?kind=Wish">Post a wish</Link>
             </div>
           )
         }
@@ -75,12 +75,8 @@ function StatusNotice({ ngo }: { ngo: Ngo }) {
   if (ngo.status === "Suspended") {
     return <Notice tone="bad" title="Your account is suspended">You can't post new needs. Existing entries stay visible to you here.</Notice>;
   }
-  if (ngo.proofOverdue) {
-    return (
-      <Notice tone="bad" title="Proof overdue">
-        Upload the missing proof below. You can post again after an admin reviews it. Donors see this tag on your profile.
-      </Notice>
-    );
+  if (ngo.status === "Rejected") {
+    return <Notice tone="bad" title="Your registration was not approved">You can't post needs with this account.</Notice>;
   }
   return null;
 }

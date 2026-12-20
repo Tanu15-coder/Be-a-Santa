@@ -17,8 +17,7 @@ const PUBLIC_LINKS: NavItem[] = [
 ];
 
 const ROLE_LINKS: Record<Role, NavItem[]> = {
-  Donor: [...PUBLIC_LINKS, { to: "/donor", label: "My gifts" }],
-  OrgDonor: [...PUBLIC_LINKS, { to: "/donor", label: "Our gifts" }],
+  Donor: [...PUBLIC_LINKS, { to: "/me", label: "My gifts" }],
   NGO: [
     { to: "/ngo", label: "Dashboard", end: true },
     { to: "/ngo/profile", label: "Profile" },
@@ -26,9 +25,9 @@ const ROLE_LINKS: Record<Role, NavItem[]> = {
   ],
   Admin: [
     { to: "/admin", label: "Approvals", end: true },
-    { to: "/admin/review", label: "Review" },
+    { to: "/admin/review", label: "Proof review" },
+    { to: "/admin/fund", label: "Santa Fund" },
     { to: "/admin/clock", label: "Demo clock" },
-    { to: "/santa-fund", label: "Santa Fund" },
   ],
 };
 

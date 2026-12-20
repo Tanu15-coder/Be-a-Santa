@@ -1,4 +1,4 @@
-import type { BeneficiaryCounts, Entry, EntryKind, FundState, ItemType, Ngo, NgoStatus, NgoType, Role } from "../../types/models";
+import type { Entry, EntryKind, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
 export type SignUpRole = Exclude<Role, "Admin">;
 
@@ -11,6 +11,7 @@ export interface SessionUser {
 
 export interface SignUpInput {
   role: SignUpRole;
+  isOrg: boolean;
   name: string;
   email: string;
   password: string;
@@ -18,34 +19,38 @@ export interface SignUpInput {
   orgType?: string;
 }
 
-export interface NgoInput {
-  name: string;
-  type: NgoType;
-  city: string;
-  address: string;
-  description: string;
-  beneficiaryCounts: BeneficiaryCounts;
-  has80G: boolean;
-  docKeys: string[];
-  introMediaKeys: string[];
-}
+/** The profile fields an NGO fills in. Status and counters belong to the admin and the server. */
+export type NgoInput = Omit<Ngo, "id" | "owner" | "status" | "demandsCompleted" | "demandsTotal">;
 
 export interface EntryInput {
   kind: EntryKind;
   item: string;
-  itemType: ItemType;
+  itemKeyword: ItemKeyword;
   quantity: number;
   unitPricePaise: number;
   mrpPaise: number;
-  priceLink?: string;
-  billKey?: string;
+  priceLink: string;
   beneficiaryFirstName?: string;
   ageGroup?: string;
   story?: string;
   mediaKey?: string;
 }
 
-export type UploadFolder = "ngo-docs" | "bills" | "wish-media" | "proof";
+export type UploadFolder = "ngo-docs" | "wish-media" | "proof";
+
+export interface PayoutLine {
+  entryId: string;
+  item: string;
+  ngoName: string;
+  amountPaise: number;
+}
+
+export interface PayoutResult {
+  /** False when today's payout had already run and it wasn't forced. */
+  ran: boolean;
+  funded: PayoutLine[];
+  skipped: PayoutLine[];
+}
 
 /**
  * Everything the auth, NGO and admin pages need from the server.
@@ -74,14 +79,11 @@ export interface Backend {
   listNgos(): Promise<Ngo[]>;
   listEntries(): Promise<Entry[]>;
   setNgoStatus(ngoId: string, status: NgoStatus): Promise<Ngo>;
-  clearProofOverdue(ngoId: string): Promise<Ngo>;
   reviewProof(entryId: string, approve: boolean): Promise<Entry>;
-  rejectEntry(entryId: string): Promise<Entry>;
 
   getFundState(): Promise<FundState>;
-  setDemoDate(day: string): Promise<FundState>;
-  /** Each demo job resolves to a one-line summary of what it did. */
-  runSantaFundPayout(): Promise<string>;
-  checkDeadlines(): Promise<string>;
-  runMonthlyClose(): Promise<string>;
+  /** Pass null to go back to the real date. */
+  setDemoDate(day: string | null): Promise<FundState>;
+  /** Runs once a day unless forced. */
+  runSantaFundPayout(force: boolean): Promise<PayoutResult>;
 }

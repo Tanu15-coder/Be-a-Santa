@@ -2,14 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Field, FilePicker, Notice, StoredFile } from "../../components/ui";
 import { useAction } from "../../components/useLoad";
 import { backend, type NgoInput } from "../../lib/backend";
-import type { BeneficiaryCounts, Ngo, NgoType } from "../../types/models";
+import type { Ngo, NgoType } from "../../types/models";
 import { NGO_TYPES } from "./labels";
 
-const GROUPS: { key: keyof BeneficiaryCounts; label: string }[] = [
-  { key: "children", label: "Children" },
-  { key: "adults", label: "Adults" },
-  { key: "elderly", label: "Older people" },
-];
+const GROUPS = [
+  { key: "childrenCount", label: "Children" },
+  { key: "elderlyCount", label: "Older people" },
+  { key: "otherCount", label: "Others" },
+] as const;
 
 /** Used for both registration and editing the profile. */
 export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: string; onSave(input: NgoInput): Promise<void> }) {
@@ -18,13 +18,15 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
     type: ngo?.type ?? ("Orphanage" as NgoType),
     city: ngo?.city ?? "",
     address: ngo?.address ?? "",
-    description: ngo?.description ?? "",
+    regNumber: ngo?.regNumber ?? "",
+    contactPhone: ngo?.contactPhone ?? "",
+    about: ngo?.about ?? "",
     has80G: ngo?.has80G ?? false,
   });
   const [counts, setCounts] = useState({
-    children: String(ngo?.beneficiaryCounts.children ?? ""),
-    adults: String(ngo?.beneficiaryCounts.adults ?? ""),
-    elderly: String(ngo?.beneficiaryCounts.elderly ?? ""),
+    childrenCount: String(ngo?.childrenCount ?? ""),
+    elderlyCount: String(ngo?.elderlyCount ?? ""),
+    otherCount: String(ngo?.otherCount ?? ""),
   });
   const [docKeys, setDocKeys] = useState(ngo?.docKeys ?? []);
   const [introKeys, setIntroKeys] = useState(ngo?.introMediaKeys ?? []);
@@ -33,18 +35,18 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
   const [problems, setProblems] = useState<{ counts?: string; docs?: string }>({});
   const { busy, error, run } = useAction();
 
-  const set = (key: "name" | "type" | "city" | "address" | "description") => (event: { target: { value: string } }) =>
+  const set = (key: "name" | "type" | "city" | "address" | "regNumber" | "contactPhone" | "about") => (event: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: event.target.value }));
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const beneficiaryCounts = {
-      children: Number(counts.children || 0),
-      adults: Number(counts.adults || 0),
-      elderly: Number(counts.elderly || 0),
+    const people = {
+      childrenCount: Number(counts.childrenCount || 0),
+      elderlyCount: Number(counts.elderlyCount || 0),
+      otherCount: Number(counts.otherCount || 0),
     };
     const found = {
-      counts: Object.values(beneficiaryCounts).some((n) => n > 0) ? undefined : "Enter how many people you care for in at least one group.",
+      counts: Object.values(people).some((n) => n > 0) ? undefined : "Enter how many people you care for in at least one group.",
       docs: docKeys.length + docs.length > 0 ? undefined : "Add at least one registration document.",
     };
     setProblems(found);
@@ -69,8 +71,10 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
         name: form.name.trim(),
         city: form.city.trim(),
         address: form.address.trim(),
-        description: form.description.trim(),
-        beneficiaryCounts,
+        regNumber: form.regNumber.trim(),
+        contactPhone: form.contactPhone.trim(),
+        about: form.about.trim(),
+        ...people,
         docKeys: allDocs,
         introMediaKeys: allIntro,
       });
@@ -98,8 +102,21 @@ export function NgoForm({ ngo, submitLabel, onSave }: { ngo?: Ngo; submitLabel: 
         <Field label="Address" hint="Every gift is delivered here.">
           {(p) => <input {...p} required maxLength={250} value={form.address} onChange={set("address")} />}
         </Field>
+        <div className="form-grid">
+          <Field label="Registration number">
+            {(p) => <input {...p} required maxLength={60} value={form.regNumber} onChange={set("regNumber")} />}
+          </Field>
+          <Field label="Phone">
+            {(p) => (
+              <input
+                {...p} type="tel" autoComplete="tel" required pattern="[+]?[0-9 \-]{10,15}" title="10 digits, with or without +91"
+                value={form.contactPhone} onChange={set("contactPhone")}
+              />
+            )}
+          </Field>
+        </div>
         <Field label="What you do" hint="One or two sentences for donors.">
-          {(p) => <textarea {...p} required maxLength={400} value={form.description} onChange={set("description")} />}
+          {(p) => <textarea {...p} required maxLength={400} value={form.about} onChange={set("about")} />}
         </Field>
       </fieldset>
 

@@ -17,4 +17,4 @@ export function useAuth(): Auth {
 }
 
 /** Where each role lands after logging in. */
-export const homeFor = { NGO: "/ngo", Admin: "/admin", Donor: "/donor", OrgDonor: "/donor" } as const;
+export const homeFor = { NGO: "/ngo", Admin: "/admin", Donor: "/me" } as const;

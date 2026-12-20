@@ -44,7 +44,7 @@ npx ampx sandbox     # your own private copy of the backend; writes amplify_outp
 
 - **Adding a page:** default-export an array of routes from `src/pages/<your folder>/routes.tsx`. `src/App.tsx` finds it
   by itself, so don't edit `App.tsx`. Wrap pages that need a login in `<RequireRole roles={["NGO"]}>`.
-- **Paths the navigation links to:** `/`, `/wishes`, `/ngos`, `/leaderboard`, `/santa-fund`, `/donor` (Man);
+- **Paths the navigation links to:** `/`, `/wishes`, `/ngos`, `/leaderboard`, `/santa-fund`, `/me` (Man);
   `/login`, `/signup`, `/ngo`, `/admin` (Arush).
 - **Data:** the auth, NGO and admin pages call `backend` from `src/lib/backend`, never Amplify directly. It runs on
   `src/mocks/` until the schema is merged.
@@ -53,7 +53,7 @@ npx ampx sandbox     # your own private copy of the backend; writes amplify_outp
 
 ## Rules that are easy to get wrong
 
-- **Money is whole paise**, as integers (₹1 = 100), and field names end in `Paise`. Use `formatPaise` and `parseRupees`.
+- **Money is whole paise**, as integers (₹1 = 100), and field names end in `Paise`. Use `formatRupees` and `parseRupees`.
 - **Money and entry status change only in Lambda.** The browser never writes them.
 - **Entry statuses, spelled exactly:** `Open`, `PartlyFunded`, `Funded`, `Ordered`, `Delivered`, `Closed`, `Flagged`,
   `Cancelled`.

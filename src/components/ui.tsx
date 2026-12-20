@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { backend } from "../lib/backend";
-import { formatPaise } from "../lib/money";
+import { formatRupees } from "../lib/money";
 import { checkFile, fileAccept, fileHint, type FileRule } from "../lib/rules";
 import type { EntryStatus } from "../types/models";
 
@@ -63,7 +63,7 @@ export function Ribbon({ raisedPaise, askedPaise }: { raisedPaise: number; asked
         <span style={{ width: `${percent}%` }} />
       </div>
       <p>
-        <strong>{formatPaise(raisedPaise)}</strong> of {formatPaise(askedPaise)}
+        <strong>{formatRupees(raisedPaise)}</strong> of {formatRupees(askedPaise)}
       </p>
     </div>
   );

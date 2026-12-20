@@ -32,25 +32,28 @@ export function Approvals() {
   );
 }
 
-function careSummary({ beneficiaryCounts: c }: Ngo): string {
+function careSummary(ngo: Ngo): string {
   const parts = [
-    c.children && `${c.children} ${c.children === 1 ? "child" : "children"}`,
-    c.adults && `${c.adults} ${c.adults === 1 ? "adult" : "adults"}`,
-    c.elderly && `${c.elderly} older ${c.elderly === 1 ? "person" : "people"}`,
+    ngo.childrenCount && `${ngo.childrenCount} ${ngo.childrenCount === 1 ? "child" : "children"}`,
+    ngo.elderlyCount && `${ngo.elderlyCount} older ${ngo.elderlyCount === 1 ? "person" : "people"}`,
+    ngo.otherCount && `${ngo.otherCount} others`,
   ].filter(Boolean);
   return parts.join(", ") || "Not given";
 }
 
 function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
   const { busy, error, run } = useAction();
+  const decide = (status: NgoStatus) => run(async () => { await backend.setNgoStatus(ngo.id, status); await onChange(); });
   return (
     <article className="panel">
       <div>
         <h3>{ngo.name}</h3>
         <p className="soft">{NGO_TYPES[ngo.type]} in {ngo.city}</p>
       </div>
-      <p>{ngo.description}</p>
+      <p>{ngo.about}</p>
       <dl className="facts">
+        <dt>Registration</dt><dd>{ngo.regNumber}</dd>
+        <dt>Phone</dt><dd>{ngo.contactPhone}</dd>
         <dt>Address</dt><dd>{ngo.address}</dd>
         <dt>In their care</dt><dd>{careSummary(ngo)}</dd>
         <dt>80G status</dt><dd>{ngo.has80G ? "Yes, check the certificate" : "No"}</dd>
@@ -63,13 +66,14 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
       )}
       {ngo.introMediaKeys.map((key, i) => <StoredFile key={key} fileKey={key} label={`Intro ${i + 1}`} />)}
       {error && <Notice tone="bad">{error}</Notice>}
-      <div>
+      <div className="row">
+        <button className="button" disabled={busy} onClick={() => decide("Approved")}>Approve</button>
         <button
-          className="button"
+          className="button button-quiet"
           disabled={busy}
-          onClick={() => run(async () => { await backend.setNgoStatus(ngo.id, "Approved"); await onChange(); })}
+          onClick={() => window.confirm(`Reject ${ngo.name}? They won't be able to post.`) && void decide("Rejected")}
         >
-          {busy ? "Approving…" : "Approve"}
+          Reject
         </button>
       </div>
     </article>
@@ -78,8 +82,8 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
 
 function NgoRow({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
   const { busy, error, run } = useAction();
-  const suspended = ngo.status === "Suspended";
-  const next: NgoStatus = suspended ? "Approved" : "Suspended";
+  const blocked = ngo.status !== "Approved";
+  const next: NgoStatus = blocked ? "Approved" : "Suspended";
   return (
     <article className="panel panel-row">
       <div>
@@ -89,16 +93,15 @@ function NgoRow({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) {
       </div>
       <div className="row">
         <span className={`pill pill-${ngo.status.toLowerCase()}`}>{ngo.status}</span>
-        {ngo.proofOverdue && <span className="pill pill-overdue">Proof overdue</span>}
         <button
           className="link"
           disabled={busy}
           onClick={() => {
-            if (!suspended && !window.confirm(`Suspend ${ngo.name}? They won't be able to post until you restore them.`)) return;
+            if (!blocked && !window.confirm(`Suspend ${ngo.name}? They won't be able to post until you restore them.`)) return;
             void run(async () => { await backend.setNgoStatus(ngo.id, next); await onChange(); });
           }}
         >
-          {suspended ? "Restore" : "Suspend"}<span className="sr-only"> {ngo.name}</span>
+          {!blocked ? "Suspend" : ngo.status === "Rejected" ? "Approve" : "Restore"}<span className="sr-only"> {ngo.name}</span>
         </button>
       </div>
     </article>

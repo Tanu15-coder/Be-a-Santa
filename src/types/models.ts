@@ -1,32 +1,30 @@
-// Shapes from docs/tech.md ("Data model"). Once amplify/data/resource.ts is merged,
+// Shapes from the Build Spec ("Data schema"). Once amplify/data/resource.ts is merged,
 // the generated Schema types are the source of truth and these must match them.
 // All money is in whole paise (₹1 = 100).
 
-export type Role = "Donor" | "OrgDonor" | "NGO" | "Admin";
+export type Role = "Donor" | "NGO" | "Admin";
 
 export type NgoType = "Orphanage" | "OldAgeHome" | "Shelter" | "General";
-export type NgoStatus = "Pending" | "Approved" | "Suspended";
-
-export interface BeneficiaryCounts {
-  children: number;
-  adults: number;
-  elderly: number;
-}
+export type NgoStatus = "Pending" | "Approved" | "Rejected" | "Suspended";
 
 export interface Ngo {
   id: string;
-  ownerId: string;
+  /** The Cognito user who registered it. */
+  owner: string;
   name: string;
   type: NgoType;
   city: string;
   address: string;
-  description: string;
-  beneficiaryCounts: BeneficiaryCounts;
+  regNumber: string;
+  contactPhone: string;
   has80G: boolean;
+  childrenCount: number;
+  elderlyCount: number;
+  otherCount: number;
+  about: string;
   docKeys: string[];
   introMediaKeys: string[];
   status: NgoStatus;
-  proofOverdue: boolean;
   demandsCompleted: number;
   demandsTotal: number;
 }
@@ -43,7 +41,7 @@ export type EntryStatus =
   | "Cancelled";
 
 /** The fixed list Rekognition labels are compared with. */
-export const ITEM_TYPES = [
+export const ITEM_KEYWORDS = [
   "Blanket",
   "Jacket",
   "Sweater",
@@ -54,23 +52,24 @@ export const ITEM_TYPES = [
   "Bag",
   "Other",
 ] as const;
-export type ItemType = (typeof ITEM_TYPES)[number];
+export type ItemKeyword = (typeof ITEM_KEYWORDS)[number];
 
 export type ProofCheck = "Match" | "Mismatch" | "Manual";
 
 export interface Entry {
   id: string;
   ngoId: string;
+  ngoName: string;
+  ngoCity: string;
   kind: EntryKind;
   item: string;
-  itemType: ItemType;
+  itemKeyword: ItemKeyword;
   quantity: number;
   unitPricePaise: number;
   amountAskedPaise: number;
   amountRaisedPaise: number;
-  priceLink?: string;
+  priceLink: string;
   mrpPaise: number;
-  billKey?: string;
   beneficiaryFirstName?: string;
   ageGroup?: string;
   story?: string;
@@ -81,13 +80,15 @@ export interface Entry {
   fundedAt?: string;
   orderBy?: string;
   proofDue?: string;
+  orderedAt?: string;
   proofKey?: string;
   proofLabels?: string[];
   proofCheck?: ProofCheck;
+  deliveredAt?: string;
 }
 
 export interface FundState {
   balancePaise: number;
-  lastPayoutDate?: string;
+  lastPayoutDay?: string;
   simulatedToday?: string;
 }

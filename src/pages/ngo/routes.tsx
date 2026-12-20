@@ -13,8 +13,7 @@ const routes: RouteObject[] = [
       { index: true, element: <Dashboard /> },
       { path: "register", element: <Register /> },
       { path: "profile", element: <Profile /> },
-      { path: "post/demand", element: <PostEntry key="Demand" kind="Demand" /> },
-      { path: "post/wish", element: <PostEntry key="Wish" kind="Wish" /> },
+      { path: "new", element: <PostEntry /> },
     ],
   },
 ];

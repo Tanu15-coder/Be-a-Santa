@@ -3,6 +3,7 @@ import { RequireRole } from "../../auth/RequireRole";
 import { Approvals } from "./Approvals";
 import { DemoClock } from "./DemoClock";
 import { Review } from "./Review";
+import { SantaFund } from "./SantaFund";
 
 const routes: RouteObject[] = [
   {
@@ -11,6 +12,7 @@ const routes: RouteObject[] = [
     children: [
       { index: true, element: <Approvals /> },
       { path: "review", element: <Review /> },
+      { path: "fund", element: <SantaFund /> },
       { path: "clock", element: <DemoClock /> },
     ],
   },

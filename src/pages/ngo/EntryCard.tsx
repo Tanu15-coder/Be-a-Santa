@@ -3,7 +3,7 @@ import { FilePicker, Notice, Ribbon, StatusPill, StoredFile } from "../../compon
 import { useAction } from "../../components/useLoad";
 import { backend } from "../../lib/backend";
 import { describeDeadline, formatDay } from "../../lib/dates";
-import { formatPaise } from "../../lib/money";
+import { formatRupees } from "../../lib/money";
 import type { Entry } from "../../types/models";
 
 export function EntryCard({ entry, today, onChange }: { entry: Entry; today: string; onChange(): Promise<void> }) {
@@ -18,7 +18,7 @@ export function EntryCard({ entry, today, onChange }: { entry: Entry; today: str
           </h3>
           <p className="tag-meta">
             {entry.kind === "Wish" ? `A wish for ${entry.beneficiaryFirstName}, age ${entry.ageGroup}` : "For everyone in your care"}
-            {entry.quantity > 1 && `, ${formatPaise(entry.unitPricePaise)} each`}
+            {entry.quantity > 1 && `, ${formatRupees(entry.unitPricePaise)} each`}
           </p>
         </div>
         <StatusPill status={entry.status} />
@@ -37,7 +37,7 @@ function NextStep({ entry, today, onChange }: { entry: Entry; today: string; onC
     return (
       <>
         <p>
-          {formatPaise(entry.amountAskedPaise)} has been released to you.
+          {formatRupees(entry.amountAskedPaise)} has been released to you.
           {entry.orderBy && <> Order by <strong>{formatDay(entry.orderBy)}</strong> ({describeDeadline(entry.orderBy, today).toLowerCase()}).</>}
         </p>
         {error && <Notice tone="bad">{error}</Notice>}
@@ -68,28 +68,30 @@ function NextStep({ entry, today, onChange }: { entry: Entry; today: string; onC
   }
 
   if (entry.status === "Flagged") {
-    if (entry.proofKey) {
-      return (
-        <>
-          <p>
-            {entry.proofCheck === "Manual"
-              ? "Videos are checked by an admin. Yours is in the queue."
-              : `We couldn't see ${entry.item.toLowerCase()} in this photo, so an admin is checking it. You can upload a clearer one.`}
-          </p>
-          <StoredFile fileKey={entry.proofKey} label="Delivery proof" />
-          <ProofUpload entry={entry} onChange={onChange} />
-        </>
-      );
-    }
     return (
       <>
-        <p>Delivery proof is missing or was not accepted. Upload a photo that clearly shows the {entry.item.toLowerCase()}.</p>
-        <ProofUpload entry={entry} onChange={onChange} />
+        <p>
+          {entry.proofCheck === "Manual"
+            ? "This proof needs a person to look at it. An admin will check it."
+            : `We couldn't see ${entry.item.toLowerCase()} in this photo, so an admin is checking it.`}
+        </p>
+        <ProofResult entry={entry} />
       </>
     );
   }
 
-  return entry.proofKey ? <StoredFile fileKey={entry.proofKey} label="Delivery proof" /> : null;
+  return <ProofResult entry={entry} />;
+}
+
+function ProofResult({ entry }: { entry: Entry }) {
+  if (!entry.proofKey) return null;
+  return (
+    <>
+      {entry.deliveredAt && <p>Delivered on <strong>{formatDay(entry.deliveredAt)}</strong>.</p>}
+      <StoredFile fileKey={entry.proofKey} label="Delivery proof" />
+      {!!entry.proofLabels?.length && <p className="soft">Amazon Rekognition saw: {entry.proofLabels.join(", ")}.</p>}
+    </>
+  );
 }
 
 function ProofUpload({ entry, onChange }: { entry: Entry; onChange(): Promise<void> }) {

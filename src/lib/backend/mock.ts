@@ -1,12 +1,11 @@
 import { mockEntries, mockFund, mockNgos } from "../../mocks/data";
 import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, daysBetween, todayIST } from "../dates";
-import { formatPaise } from "../money";
 import { amountProblem, postingBlock } from "../rules";
-import type { Backend, SessionUser } from "./types";
+import type { Backend, PayoutResult, SessionUser } from "./types";
 
-// Runs the pages on sample data in this browser. The payout, deadline and proof steps are
-// simplified stand-ins for the Lambdas described in docs/tech.md, not a second implementation.
+// Runs the pages on sample data in this browser. The payout and proof steps are
+// simplified stand-ins for the Lambdas described in the Build Spec, not a second implementation.
 
 interface State {
   session: SessionUser | null;
@@ -17,7 +16,7 @@ interface State {
   fund: FundState;
 }
 
-const STORE = "be-a-santa-mock-v1";
+const STORE = "be-a-santa-mock-v2";
 
 const initial: State = {
   session: null,
@@ -63,7 +62,7 @@ function need(role: SessionUser["role"]): SessionUser {
   return state.session;
 }
 
-const myNgo = () => state.ngos.find((n) => n.ownerId === need("NGO").id) ?? null;
+const myNgo = () => state.ngos.find((n) => n.owner === need("NGO").id) ?? null;
 
 function findNgo(id: string): Ngo {
   const ngo = state.ngos.find((n) => n.id === id);
@@ -81,6 +80,12 @@ function findMyEntry(id: string): Entry {
   const entry = findEntry(id);
   if (entry.ngoId !== myNgo()?.id) throw new Error("This entry belongs to another organization.");
   return entry;
+}
+
+function deliver(entry: Entry) {
+  entry.status = "Delivered";
+  entry.deliveredAt = today();
+  if (entry.kind === "Demand") findNgo(entry.ngoId).demandsCompleted += 1;
 }
 
 export const mockBackend: Backend = {
@@ -128,8 +133,8 @@ export const mockBackend: Backend = {
     const user = need("NGO");
     if (myNgo()) throw new Error("You have already registered an organization.");
     const ngo: Ngo = {
-      ...input, id: crypto.randomUUID(), ownerId: user.id, status: "Pending",
-      proofOverdue: false, demandsCompleted: 0, demandsTotal: 0,
+      ...input, id: crypto.randomUUID(), owner: user.id, status: "Pending",
+      demandsCompleted: 0, demandsTotal: 0,
     };
     state.ngos.push(ngo);
     return done(ngo);
@@ -151,10 +156,12 @@ export const mockBackend: Backend = {
     if (!ngo) throw new Error("Register your organization first.");
     const amount = input.quantity * input.unitPricePaise;
     const problem =
-      postingBlock(ngo, state.entries.filter((e) => e.ngoId === ngo.id), input.kind) ?? amountProblem(input.kind, amount);
+      postingBlock(ngo, state.entries.filter((e) => e.ngoId === ngo.id), input.kind) ??
+      amountProblem(input.kind, amount) ??
+      (input.unitPricePaise > input.mrpPaise ? "The price for one can't be more than the MRP." : null);
     if (problem) throw new Error(problem);
     const entry: Entry = {
-      ...input, id: crypto.randomUUID(), ngoId: ngo.id, amountAskedPaise: amount,
+      ...input, id: crypto.randomUUID(), ngoId: ngo.id, ngoName: ngo.name, ngoCity: ngo.city, amountAskedPaise: amount,
       amountRaisedPaise: 0, status: "Open", createdAt: today(),
     };
     state.entries.unshift(entry);
@@ -166,24 +173,25 @@ export const mockBackend: Backend = {
     const entry = findMyEntry(entryId);
     if (entry.status !== "Funded") throw new Error("Only a fully funded entry can be marked as ordered.");
     entry.status = "Ordered";
+    entry.orderedAt = today();
     return done(entry);
   },
 
   async submitProof(entryId, proofKey) {
     const entry = findMyEntry(entryId);
-    if (entry.status !== "Ordered" && entry.status !== "Flagged") throw new Error("Mark this entry as ordered first.");
+    if (entry.status !== "Ordered" && entry.status !== "Funded") throw new Error("Proof can only be added to a funded entry.");
     entry.proofKey = proofKey;
-    if (proofKey.toLowerCase().endsWith(".mp4")) {
+    if (proofKey.toLowerCase().endsWith(".mp4") || entry.itemKeyword === "Other") {
       entry.proofLabels = [];
       entry.proofCheck = "Manual";
       entry.status = "Flagged";
     } else {
       // Sample data only: a file with "wrong" in its name stands in for a photo that doesn't match.
       const match = !proofKey.toLowerCase().includes("wrong");
-      entry.proofLabels = match ? [entry.itemType, "Indoors", "Person"] : ["Chair", "Furniture", "Room"];
+      entry.proofLabels = match ? [entry.itemKeyword, "Indoors", "Person"] : ["Chair", "Furniture", "Room"];
       entry.proofCheck = match ? "Match" : "Mismatch";
-      entry.status = match ? "Delivered" : "Flagged";
-      if (match && entry.kind === "Demand") findNgo(entry.ngoId).demandsCompleted += 1;
+      if (!match) entry.status = "Flagged";
+      if (match) deliver(entry);
     }
     return done(entry);
   },
@@ -202,37 +210,11 @@ export const mockBackend: Backend = {
     return done(Object.assign(findNgo(ngoId), { status }));
   },
 
-  async clearProofOverdue(ngoId) {
-    need("Admin");
-    return done(Object.assign(findNgo(ngoId), { proofOverdue: false }));
-  },
-
   async reviewProof(entryId, approve) {
     need("Admin");
     const entry = findEntry(entryId);
     if (entry.status !== "Flagged" || !entry.proofKey) throw new Error("This entry has no proof waiting for review.");
-    if (approve) {
-      entry.status = "Delivered";
-      if (entry.kind === "Demand") findNgo(entry.ngoId).demandsCompleted += 1;
-    } else {
-      // Stays Flagged with no proof, so the NGO is asked for a new photo.
-      delete entry.proofKey;
-      delete entry.proofLabels;
-      delete entry.proofCheck;
-      findNgo(entry.ngoId).proofOverdue = true;
-    }
-    return done(entry);
-  },
-
-  async rejectEntry(entryId) {
-    need("Admin");
-    const entry = findEntry(entryId);
-    if (entry.status !== "Open" && entry.status !== "PartlyFunded") {
-      throw new Error("Only an entry that is still collecting money can be rejected.");
-    }
-    state.fund.balancePaise += entry.amountRaisedPaise;
-    entry.amountRaisedPaise = 0;
-    entry.status = "Cancelled";
+    if (approve) deliver(entry);
     return done(entry);
   },
 
@@ -240,18 +222,17 @@ export const mockBackend: Backend = {
 
   async setDemoDate(day) {
     need("Admin");
-    state.fund.simulatedToday = day;
+    state.fund.simulatedToday = day ?? undefined;
     return done(state.fund);
   },
 
-  async runSantaFundPayout() {
+  async runSantaFundPayout(force) {
     need("Admin");
-    if (state.fund.lastPayoutDate === today()) return done("Today's payout has already run. Nothing changed.");
+    if (!force && state.fund.lastPayoutDay === today()) return done({ ran: false, funded: [], skipped: [] });
     const open = state.entries.filter((e) => {
       const ngo = findNgo(e.ngoId);
       return (
-        e.kind === "Demand" && (e.status === "Open" || e.status === "PartlyFunded") &&
-        ngo.status === "Approved" && !ngo.proofOverdue
+        e.kind === "Demand" && (e.status === "Open" || e.status === "PartlyFunded") && ngo.status === "Approved"
       );
     });
     const remaining = (e: Entry) => e.amountAskedPaise - e.amountRaisedPaise;
@@ -262,43 +243,22 @@ export const mockBackend: Backend = {
       const waited = Math.min(Math.max(0, daysBetween(e.createdAt, today())) / 30, 1);
       return 50 * neglect + 30 * (1 - remaining(e) / largest) + 20 * waited;
     };
-    let funded = 0;
-    let paid = 0;
+    const result: PayoutResult = { ran: true, funded: [], skipped: [] };
     for (const entry of [...open].sort((a, b) => score(b) - score(a))) {
       const amount = remaining(entry);
-      if (amount > state.fund.balancePaise) continue;
+      const line = { entryId: entry.id, item: entry.item, ngoName: entry.ngoName, amountPaise: amount };
+      if (amount > state.fund.balancePaise) {
+        result.skipped.push(line);
+        continue;
+      }
       state.fund.balancePaise -= amount;
       Object.assign(entry, {
         amountRaisedPaise: entry.amountAskedPaise, status: "Funded", fundedAt: today(),
         orderBy: addDays(today(), 3), proofDue: addDays(today(), 15),
       });
-      funded += 1;
-      paid += amount;
+      result.funded.push(line);
     }
-    state.fund.lastPayoutDate = today();
-    return done(
-      funded
-        ? `Funded ${funded} ${funded === 1 ? "demand" : "demands"} for ${formatPaise(paid)}. ${formatPaise(state.fund.balancePaise)} left in the fund.`
-        : "No open demand fits the fund's balance today.",
-    );
-  },
-
-  async checkDeadlines() {
-    need("Admin");
-    const late = state.entries.filter(
-      (e) =>
-        (e.status === "Funded" && e.orderBy && e.orderBy < today()) ||
-        (e.status === "Ordered" && e.proofDue && e.proofDue < today()),
-    );
-    for (const entry of late) {
-      entry.status = "Flagged";
-      findNgo(entry.ngoId).proofOverdue = true;
-    }
-    return done(late.length ? `Flagged ${late.length} late ${late.length === 1 ? "entry" : "entries"}.` : "Nothing is late.");
-  },
-
-  async runMonthlyClose() {
-    need("Admin");
-    return done(`${formatPaise(state.fund.balancePaise)} carries over into next month's Santa Fund.`);
+    state.fund.lastPayoutDay = today();
+    return done(result);
   },
 };

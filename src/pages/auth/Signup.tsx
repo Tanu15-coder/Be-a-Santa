@@ -6,7 +6,6 @@ import { backend, type SignUpRole } from "../../lib/backend";
 
 const ROLES: { role: SignUpRole; title: string; text: string }[] = [
   { role: "Donor", title: "I want to give", text: "Fund a wish or a need, in any amount." },
-  { role: "OrgDonor", title: "We're an organization", text: "Give as a company, college or group." },
   { role: "NGO", title: "We need support", text: "Post needs for an NGO, orphanage or home." },
 ];
 
@@ -15,22 +14,25 @@ export function Signup() {
   const [role, setRole] = useState<SignUpRole>("Donor");
   const [form, setForm] = useState({ name: "", email: "", password: "", orgName: "", orgType: "Company" });
   const [code, setCode] = useState("");
+  const [isOrg, setIsOrg] = useState(false);
   const [step, setStep] = useState<"details" | "code">("details");
   const { busy, error, run } = useAction();
 
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: event.target.value }));
   const email = form.email.trim();
+  const orgDonor = role === "Donor" && isOrg;
 
   function submitDetails(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
       await backend.signUp({
         role,
+        isOrg: orgDonor,
         name: form.name.trim(),
         email,
         password: form.password,
-        ...(role === "OrgDonor" && { orgName: form.orgName.trim(), orgType: form.orgType }),
+        ...(orgDonor && { orgName: form.orgName.trim(), orgType: form.orgType }),
       });
       setStep("code");
     });
@@ -80,7 +82,13 @@ export function Signup() {
         </fieldset>
         <fieldset className="form-section">
           <legend>Your details</legend>
-          {role === "OrgDonor" && (
+          {role === "Donor" && (
+            <label className="check">
+              <input type="checkbox" checked={isOrg} onChange={(e) => setIsOrg(e.target.checked)} />
+              <span>I'm an organization, such as a company, college or group.</span>
+            </label>
+          )}
+          {orgDonor && (
             <div className="form-grid">
               <Field label="Organization name">
                 {(p) => <input {...p} autoComplete="organization" required value={form.orgName} onChange={set("orgName")} />}
@@ -94,7 +102,7 @@ export function Signup() {
               </Field>
             </div>
           )}
-          <Field label={role === "Donor" ? "Name" : "Contact person"}>
+          <Field label={role === "Donor" && !isOrg ? "Name" : "Contact person"}>
             {(p) => <input {...p} autoComplete="name" required value={form.name} onChange={set("name")} />}
           </Field>
           <Field label="Email">
