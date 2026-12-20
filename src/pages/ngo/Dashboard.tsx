@@ -28,11 +28,15 @@ async function loadDashboard() {
 
 const needsNgo = (entry: Entry) => entry.status === "Funded" || entry.status === "Ordered";
 
-function headline(ngo: Ngo, waiting: number): string {
+function headline(ngo: Ngo, entries: Entry[]): string {
+  const count = (status: Entry["status"]) => entries.filter((e) => e.status === status).length;
+  const waiting = entries.filter(needsNgo).length;
   if (waiting === 0 && ngo.status === "Rejected") return "Your registration wasn't approved";
   if (waiting === 0 && ngo.status === "Suspended") return "Your account is suspended";
   if (waiting === 0 && ngo.status !== "Approved") return "We're checking your documents";
-  return countPhrase(waiting, "thing needs you", "things need you", "Nothing needs you right now");
+  if (count("Funded")) return countPhrase(count("Funded"), "need is funded and ready to buy", "needs are funded and ready to buy", "");
+  if (count("Ordered")) return countPhrase(count("Ordered"), "delivery photo to add", "delivery photos to add", "");
+  return countPhrase(entries.filter(isOpen).length, "need is raising money", "needs are raising money", "Nothing to do right now");
 }
 
 export function Dashboard() {
@@ -50,14 +54,16 @@ export function Dashboard() {
     .filter((e) => needsNgo(e) || checked.includes(e.id))
     .sort((a, b) => (taskDue(a) ?? "9999").localeCompare(taskDue(b) ?? "9999"));
   const flagged = entries.filter((e) => e.status === "Flagged" && !checked.includes(e.id));
-  const waiting = entries.filter(needsNgo).length;
+  const toBuy = tasks.filter((e) => e.status === "Funded");
+  const toDeliver = tasks.filter((e) => e.status !== "Funded");
+  const raising = entries.filter(isOpen);
 
   return (
     <>
       <header className="page-header">
         <div>
           <p className="kicker">{ngo.name}</p>
-          <h1>{headline(ngo, waiting)}</h1>
+          <h1>{headline(ngo, entries)}</h1>
         </div>
         {canPost && (
           <div className="row">
@@ -70,17 +76,24 @@ export function Dashboard() {
       {posted && <Notice tone="good">{posted} is posted. Donors can give to it now.</Notice>}
       <StatusNotice ngo={ngo} />
 
-      {tasks.length > 0 && (
-        <section className="stack" aria-label="To do">
-          {tasks.map((entry) => (
-            <TaskCard key={entry.id} entry={entry} today={today} onChange={reload} onChecked={(id) => setChecked((ids) => [...ids, id])} />
+      {[
+        { id: "buy", title: "Fully funded, buy now", rows: toBuy },
+        { id: "deliver", title: "Ordered, add a delivery photo", rows: toDeliver },
+      ].map(({ id, title, rows }) => rows.length > 0 && (
+        <section key={id} className="stack" aria-labelledby={id}>
+          <Stitched id={id}>{title}</Stitched>
+          {rows.map((entry) => (
+            <TaskCard
+              key={entry.id} entry={entry} gifts={gifts.filter((g) => g.entryId === entry.id)} today={today}
+              onChange={reload} onChecked={(id) => setChecked((ids) => [...ids, id])}
+            />
           ))}
         </section>
-      )}
+      ))}
 
       {flagged.length > 0 && (
         <section className="stack" aria-labelledby="checking">
-          <Stitched id="checking">With our team</Stitched>
+          <Stitched id="checking">Waiting for admin approval</Stitched>
           {flagged.map((entry) => (
             <article key={entry.id} className="task">
               <h3>{needName(entry)}</h3>
@@ -90,15 +103,19 @@ export function Dashboard() {
         </section>
       )}
 
+      {raising.length > 0 && (
+        <section className="stack" aria-labelledby="needs">
+          <Stitched id="needs">Still raising money</Stitched>
+          <NeedsTable entries={raising} gifts={gifts} />
+        </section>
+      )}
+
       <Notifications />
 
       {(canPost || entries.length > 0) && <Slots entries={entries} canPost={canPostDemand} />}
 
       {entries.length > 0 ? (
-        <section className="stack" aria-labelledby="needs">
-          <Stitched id="needs">Everything you've posted</Stitched>
-          <NeedsTable entries={entries} gifts={gifts} />
-        </section>
+        <p><Link to="/ngo/needs">See everything you've posted</Link></p>
       ) : (
         canPost && <Empty title="Nothing posted yet">Post a demand or a wish to start.</Empty>
       )}

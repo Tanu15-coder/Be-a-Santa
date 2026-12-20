@@ -19,19 +19,22 @@ const PUBLIC_LINKS: NavItem[] = [
   { to: "/santa-fund", label: "Santa Fund" },
 ];
 
+// NGOs ask for help rather than give it, so they see their own pages instead of the donor ones.
+const NGO_LINKS: NavItem[] = [
+  { to: "/ngo", label: "Dashboard", end: true },
+  { to: "/ngo/needs", label: "My wishes and demands" },
+  { to: "/ngo/new", label: "Post a need" },
+  { to: "/ngo/profile", label: "Profile" },
+];
+
 const HEADER_LINKS: Record<Role, NavItem[]> = {
   Donor: [...PUBLIC_LINKS, { to: "/me", label: "My gifts" }],
-  NGO: [...PUBLIC_LINKS, { to: "/ngo", label: "Dashboard", end: true }],
+  NGO: NGO_LINKS,
   Admin: [...PUBLIC_LINKS, { to: "/admin", label: "Admin", end: true }],
 };
 
 const CONSOLE_LINKS: Record<"NGO" | "Admin", NavItem[]> = {
-  NGO: [
-    { to: "/ngo", label: "Dashboard", end: true },
-    { to: "/ngo/new", label: "Post a need" },
-    { to: "/ngo/profile", label: "Profile" },
-    { to: "/wishes", label: "See all wishes" },
-  ],
+  NGO: NGO_LINKS,
   Admin: [
     { to: "/admin", label: "Overview", end: true },
     { to: "/admin/approvals", label: "Approvals" },
@@ -130,7 +133,7 @@ export function AppShell() {
             <Brand to="/" />
             <p>One priced need, funded by you, with a photo when it arrives.</p>
           </div>
-          <nav aria-label="Footer"><Links items={PUBLIC_LINKS} /></nav>
+          <nav aria-label="Footer"><Links items={user?.role === "NGO" ? NGO_LINKS : PUBLIC_LINKS} /></nav>
           <WinterSwitch />
         </div>
       </footer>

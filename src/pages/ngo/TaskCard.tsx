@@ -6,15 +6,17 @@ import { useAction } from "../../components/useLoad";
 import { ItemArt } from "../../components/winter/ItemArt";
 import { backend } from "../../lib/backend";
 import { daysBetween, describeDeadline, formatDay } from "../../lib/dates";
+import type { NgoGift } from "../../lib/gifts";
 import { formatRupees } from "../../lib/money";
 import type { Entry } from "../../types/models";
 import { entryPath, isDelivered, ITEM_TONE, needName } from "../public/helpers";
 import { taskDue } from "./labels";
 
-export function TaskCard({ entry, today, onChecked, onChange }: { entry: Entry; today: string; onChecked(id: string): void; onChange(): Promise<void> }) {
+export function TaskCard({ entry, gifts, today, onChecked, onChange }: { entry: Entry; gifts: NgoGift[]; today: string; onChecked(id: string): void; onChange(): Promise<void> }) {
   const due = taskDue(entry);
   const waiting = entry.status === "Funded" || entry.status === "Ordered";
   const left = due ? daysBetween(today, due) : null;
+  const givers = [...new Set(gifts.map((g) => (g.donorName === "Santa Fund" ? "the Santa Fund" : g.donorName)))];
   return (
     <article className="task" data-late={waiting && left !== null && left < 0}>
       <div className="task-head">
@@ -24,6 +26,12 @@ export function TaskCard({ entry, today, onChecked, onChange }: { entry: Entry; 
           <p className="soft">
             {entry.kind === "Wish" ? `A wish, age ${entry.ageGroup}` : "For everyone in your care"}, {formatRupees(entry.amountAskedPaise)} released to you
           </p>
+          {entry.fundedAt && (
+            <p className="soft">
+              Fully funded on <span className="nowrap">{formatDay(entry.fundedAt)}</span>
+              {givers.length > 0 && ` by ${givers.length > 2 ? `${givers.length} givers` : givers.join(" and ")}`}
+            </p>
+          )}
         </div>
         {waiting && due ? (
           <p className="task-due">
