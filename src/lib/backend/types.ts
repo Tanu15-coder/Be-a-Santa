@@ -1,5 +1,5 @@
 import type { PayoutLine } from "../payout";
-import type { Entry, EntryKind, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
+import type { Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
 export type SignUpRole = Exclude<Role, "Admin">;
 
@@ -48,6 +48,88 @@ export interface PayoutResult {
   skipped: PayoutLine[];
 }
 
+// ---------- Donor and public pages ----------
+// These mirror the Donation, FundLedger, DonateResult, LeaderboardRow and WishFeedRow shapes in
+// amplify/data/resource.ts, so the Amplify version can return what the API gives back.
+
+export type DonationTarget = "Entry" | "SantaFund";
+
+export interface Donation {
+  id: string;
+  donorId: string;
+  donorName?: string;
+  target: DonationTarget;
+  entryId?: string;
+  /** "Science kit, Gulmohar Bal Ashram" or "Santa Fund", written by the donate Lambda. */
+  entryLabel?: string;
+  amountPaise: number;
+  status: "Created" | "Paid" | "Failed";
+  createdAt: string;
+}
+
+export interface FundLedgerRow {
+  id: string;
+  type: "In" | "Payout";
+  amountPaise: number;
+  entryId?: string;
+  donationId?: string;
+  note?: string;
+  /** YYYY-MM-DD, India time. */
+  day: string;
+}
+
+export interface DonateInput {
+  target: DonationTarget;
+  /** Required when target is Entry. */
+  entryId?: string;
+  amountPaise: number;
+}
+
+export interface DonateResult {
+  donationId: string;
+  entryId?: string;
+  amountRaisedPaise?: number;
+  status?: EntryStatus;
+  fundBalancePaise?: number;
+}
+
+/** One open demand on the NGO leaderboard, with "why this rank" points out of 50, 30 and 20. */
+export interface LeaderboardRow {
+  rank: number;
+  entryId: string;
+  ngoId: string;
+  ngoName: string;
+  ngoCity: string;
+  item: string;
+  remainingPaise: number;
+  score: number;
+  neglect: number;
+  affordability: number;
+  waiting: number;
+}
+
+/** One open wish in feed order. */
+export interface WishFeedRow {
+  rank: number;
+  entryId: string;
+  ngoId: string;
+  ngoName: string;
+  ngoCity: string;
+  item: string;
+  itemKeyword: ItemKeyword;
+  beneficiaryFirstName?: string;
+  ageGroup?: string;
+  story?: string;
+  mediaKey?: string;
+  amountAskedPaise: number;
+  amountRaisedPaise: number;
+  remainingPaise: number;
+  score: number;
+  remainingPoints: number;
+  waitingPoints: number;
+  storyPoints: number;
+}
+
 /**
  * Everything the auth, NGO and admin pages need from the server.
  * amplify.ts talks to AWS; mock.ts stands in with sample data when no backend is deployed.
@@ -82,4 +164,23 @@ export interface Backend {
   setDemoDate(day: string | null): Promise<FundState>;
   /** Runs once a day unless forced. */
   runSantaFundPayout(force: boolean): Promise<PayoutResult>;
+
+  // Public pages: anyone can call these, logged in or not. Only Approved NGOs and their entries.
+  listApprovedNgos(): Promise<Ngo[]>;
+  getNgo(id: string): Promise<Ngo | null>;
+  /** Every entry of an Approved NGO, any status except Cancelled. */
+  listPublicEntries(): Promise<Entry[]>;
+  getEntry(id: string): Promise<Entry | null>;
+  /** The getWishFeed query: open wishes, best first. */
+  getWishFeed(): Promise<WishFeedRow[]>;
+  /** The getNgoLeaderboard query. */
+  getNgoLeaderboard(): Promise<LeaderboardRow[]>;
+  /** Santa Fund gifts in and payouts out, newest first. */
+  listFundLedger(): Promise<FundLedgerRow[]>;
+
+  // Donor only.
+  /** The donate mutation. A test payment: no money moves. */
+  donate(input: DonateInput): Promise<DonateResult>;
+  /** The logged-in donor's gifts, newest first. */
+  listMyDonations(): Promise<Donation[]>;
 }
