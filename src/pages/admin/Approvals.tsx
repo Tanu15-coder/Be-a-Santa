@@ -7,6 +7,7 @@ import { countPhrase } from "../../components/words";
 import { backend } from "../../lib/backend";
 import type { Ngo, NgoStatus } from "../../types/models";
 import { NGO_TYPES } from "../ngo/labels";
+import { DocCheckPanel } from "./DocCheckPanel";
 
 export function Approvals() {
   const { data: ngos, error, reload } = useLoad(backend.listNgos);
@@ -17,7 +18,8 @@ export function Approvals() {
   return (
     <>
       <PageHeader title={countPhrase(pending.length, "NGO is waiting", "NGOs are waiting", "No NGOs are waiting")}>
-        Check that the documents match the name and city before you approve. Approved NGOs can post right away.
+        Textract reads each NGO's documents and compares them with what they typed. Check the flags and the Darpan ID,
+        then approve. Approved NGOs can post right away.
       </PageHeader>
       {error && <Trouble message={error} onRetry={reload} />}
       {pending.map((ngo) => <PendingNgo key={ngo.id} ngo={ngo} onChange={reload} />)}
@@ -51,6 +53,8 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
       <p>{ngo.about}</p>
       <dl className="facts">
         <dt>Registration</dt><dd>{ngo.regNumber}</dd>
+        <dt>Darpan ID</dt><dd>{ngo.darpanId ?? "Not given"}</dd>
+        <dt>PAN</dt><dd>{ngo.pan ?? "Not given"}</dd>
         <dt>Phone</dt><dd>{ngo.contactPhone}</dd>
         <dt>Address</dt><dd>{ngo.address}</dd>
         <dt>In their care</dt><dd>{careSummary(ngo)}</dd>
@@ -63,6 +67,7 @@ function PendingNgo({ ngo, onChange }: { ngo: Ngo; onChange(): Promise<void> }) 
         <p className="soft">No documents were added.</p>
       )}
       {ngo.introMediaKeys.map((key, i) => <StoredFile key={key} fileKey={key} label={`Intro ${i + 1}`} />)}
+      <DocCheckPanel ngo={ngo} onChange={onChange} />
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="row">
         <button className="button" disabled={busy} onClick={() => decide("Approved")}>Approve</button>

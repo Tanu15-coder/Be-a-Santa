@@ -1,4 +1,4 @@
-import type { Entry, EntryKind, Ngo } from "../types/models";
+import { BENEFICIARY_GROUPS, type Entry, type EntryKind, type Ngo } from "../types/models";
 import { formatRupees } from "./money";
 
 // The server checks all of these again in createEntry and submitProof.
@@ -10,11 +10,12 @@ const MB = 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const VIDEO_TYPES = ["video/mp4"];
 
-export type FileRule = "document" | "photo" | "media" | "proof";
+export type FileRule = "document" | "photo" | "video" | "media" | "proof";
 
 const FILE_RULES: Record<FileRule, { types: string[]; hint: string }> = {
   document: { types: [...PHOTO_TYPES, "application/pdf"], hint: "JPG, PNG, WebP or PDF, up to 4 MB" },
   photo: { types: PHOTO_TYPES, hint: "JPG, PNG or WebP, up to 4 MB" },
+  video: { types: VIDEO_TYPES, hint: "MP4 video, up to 30 MB" },
   media: { types: [...PHOTO_TYPES, ...VIDEO_TYPES], hint: "Photo up to 4 MB, or MP4 video up to 30 MB" },
   // Rekognition reads only JPG and PNG.
   proof: { types: ["image/jpeg", "image/png", ...VIDEO_TYPES], hint: "JPG or PNG photo up to 4 MB, or MP4 video up to 30 MB" },
@@ -55,6 +56,27 @@ export function amountProblem(kind: EntryKind, amountPaise: number): string | nu
   const cap = kind === "Demand" ? MAX_DEMAND_PAISE : MAX_WISH_PAISE;
   if (amountPaise <= cap) return null;
   return `This comes to ${formatRupees(amountPaise)}. A ${kind.toLowerCase()} can ask for at most ${formatRupees(cap)}.`;
+}
+
+const isPhotoKey = (key?: string) => !!key && !/\.mp4$/i.test(key);
+
+/** Every post shows the product and proves its price: a link and price screenshot, or a bill when there is no link. */
+export function productProblem(p: { mediaKey?: string; priceLink?: string; priceProofKey?: string }): string | null {
+  if (!isPhotoKey(p.mediaKey)) return "Add a photo or screenshot of the product.";
+  if (p.priceLink && !isWebLink(p.priceLink)) return "Paste the full link to the product, starting with https://";
+  if (!isPhotoKey(p.priceProofKey)) {
+    return p.priceLink ? "Add a screenshot of the product page that shows the price." : "Add a photo of the bill, or of the shop's written price.";
+  }
+  return null;
+}
+
+/** A wish says who it is for. Their photo and a video are optional. */
+export function wishProblem(w: { beneficiaryFirstName?: string; beneficiaryGroup?: string; personKey?: string; videoKey?: string }): string | null {
+  if (!w.beneficiaryFirstName?.trim()) return "A wish needs the child's or person's first name.";
+  if (!w.beneficiaryGroup || !(BENEFICIARY_GROUPS as readonly string[]).includes(w.beneficiaryGroup)) return "Choose who the wish is for.";
+  if (w.personKey && !isPhotoKey(w.personKey)) return "The person's photo must be a picture.";
+  if (w.videoKey && !/\.mp4$/i.test(w.videoKey)) return "The video story must be an MP4 file.";
+  return null;
 }
 
 export function isWebLink(text: string): boolean {

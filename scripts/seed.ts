@@ -134,10 +134,11 @@ await Promise.all([
 ]);
 
 // Gifts the demo donor already made, so My gifts has something to show. They match money already on these wishes.
-const gifts = [["Pooja", 700_00], ["Riya", 600_00], ["Neha", 800_00]] as const;
+const gifts = ["Pooja", "Riya", "Neha"] as const;
 await Promise.all(
-  gifts.map(([name, amountPaise]) => {
+  gifts.map((name) => {
     const entry = seed.entries.find((e) => e.beneficiaryFirstName === name) as Entry;
+    const amountPaise = entry.amountRaisedPaise;
     return put("Donation", {
       id: `seed-gift-${name.toLowerCase()}`, donorId: owners.get("donor"), donorName: "Priya", target: "Entry", entryId: entry.id,
       entryLabel: `${entry.item}, ${entry.ngoName}`, amountPaise, status: "Paid",

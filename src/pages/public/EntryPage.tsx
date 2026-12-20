@@ -7,7 +7,7 @@ import { backend } from "../../lib/backend";
 import { formatRupees } from "../../lib/money";
 import { remainingPaise } from "../../lib/scores";
 import { ITEM_TONE, needName } from "./helpers";
-import { EntryPhoto, GiftPath, GivePanel, ProofPhoto } from "./parts";
+import { EntryPhoto, PriceProof, GiftPath, GivePanel, ProofPhoto } from "./parts";
 
 export function EntryPage() {
   const { id = "" } = useParams();
@@ -67,14 +67,17 @@ function EntryView({ id }: { id: string }) {
             <p className="price-total">{formatRupees(entry.amountAskedPaise)}</p>
             <dl className="facts">
               <dt>Price</dt><dd>{entry.quantity} × {formatRupees(entry.unitPricePaise)}</dd>
-              <dt>MRP</dt><dd>{formatRupees(entry.mrpPaise)} each</dd>
+              <dt>{entry.priceLink ? "MRP" : "Shop price"}</dt><dd>{formatRupees(entry.mrpPaise)} each</dd>
             </dl>
-            <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">See the product<span className="sr-only"> (opens a new tab)</span></a>
+            {entry.priceLink && <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">See the product<span className="sr-only"> (opens a new tab)</span></a>}
+            <PriceProof entry={entry} />
           </section>
           {(entry.story || entry.mediaKey) && (
             <section className="need-story" aria-label="Story">
-              {entry.mediaKey && <EntryPhoto big mediaKey={entry.mediaKey} itemKeyword={entry.itemKeyword} alt={isWish ? `${entry.beneficiaryFirstName}'s photo` : entry.item} />}
+              {entry.mediaKey && <EntryPhoto big mediaKey={entry.mediaKey} itemKeyword={entry.itemKeyword} alt={entry.item} />}
               {entry.story && <p>{entry.story}</p>}
+              {entry.personKey && <EntryPhoto big optional mediaKey={entry.personKey} itemKeyword={entry.itemKeyword} alt={`${entry.beneficiaryFirstName}'s photo`} />}
+              {entry.videoKey && <EntryPhoto big optional mediaKey={entry.videoKey} itemKeyword={entry.itemKeyword} alt={`${entry.beneficiaryFirstName}'s video story`} />}
             </section>
           )}
         </div>

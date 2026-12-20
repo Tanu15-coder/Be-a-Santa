@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Entry, Ngo } from "../types/models";
 import { addDays, describeDeadline } from "./dates";
 import { formatRupees, parseRupees } from "./money";
-import { amountProblem, checkFile, isWebLink, postingBlock } from "./rules";
+import { amountProblem, checkFile, isWebLink, postingBlock, productProblem, wishProblem } from "./rules";
 
 const ngo = { status: "Approved" } as Ngo;
 const demand = (status: Entry["status"]) => ({ kind: "Demand", status }) as Entry;
@@ -56,6 +56,21 @@ describe("posting rules", () => {
     expect(checkFile(file("application/pdf", 1), "document")).toBeNull();
     expect(checkFile(file("image/webp", 1), "proof")).toBeTruthy();
     expect(checkFile(file("image/jpeg", 1), "proof")).toBeNull();
+  });
+  it("needs a product photo, and a price screenshot or a bill", () => {
+    const online = { mediaKey: "wish-media/a.jpg", priceLink: "https://example.com/x", priceProofKey: "bills/a.jpg" };
+    expect(productProblem(online)).toBeNull();
+    expect(productProblem({ ...online, priceLink: undefined })).toBeNull();
+    expect(productProblem({ ...online, mediaKey: undefined })).toMatch(/photo or screenshot of the product/);
+    expect(productProblem({ ...online, mediaKey: "wish-media/a.mp4" })).toMatch(/photo or screenshot of the product/);
+    expect(productProblem({ ...online, priceLink: "javascript:alert(1)" })).toMatch(/full link/);
+    expect(productProblem({ ...online, priceProofKey: undefined })).toMatch(/screenshot of the product page/);
+    expect(productProblem({ mediaKey: online.mediaKey })).toMatch(/bill/);
+  });
+  it("doesn't need a photo of the person on a wish", () => {
+    const wish = { beneficiaryFirstName: "Riya", beneficiaryGroup: "Children" };
+    expect(wishProblem(wish)).toBeNull();
+    expect(wishProblem({ ...wish, personKey: "wish-media/a.mp4" })).toBeTruthy();
   });
   it("only accepts web links", () => {
     expect(isWebLink("https://www.amazon.in/x")).toBe(true);

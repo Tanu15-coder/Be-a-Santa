@@ -8,7 +8,8 @@ import { santaApi } from "../functions/santa-api/resource";
 
 const schema = a
   .schema({
-    NgoType: a.enum(["Orphanage", "OldAgeHome", "Shelter", "General"]),
+    NgoType: a.enum(["Orphanage", "OldAgeHome", "SpeciallyAbled", "Shelter", "General"]),
+    BeneficiaryGroup: a.enum(["Children", "Elderly", "SpeciallyAbled", "Homeless", "Other"]),
     NgoStatus: a.enum(["Pending", "Approved", "Rejected", "Suspended"]),
     EntryKind: a.enum(["Demand", "Wish"]),
     EntryStatus: a.enum(["Open", "PartlyFunded", "Funded", "Ordered", "Delivered", "Closed", "Flagged", "Cancelled"]),
@@ -41,6 +42,9 @@ const schema = a
         city: a.string().required(),
         address: a.string().required(),
         regNumber: a.string().required(),
+        darpanId: a.string(),
+        // Private: the NGO itself and admins only. Public pages must not select it (see PUBLIC_NGO_FIELDS).
+        pan: a.string().authorization((allow) => [allow.owner().to(["create", "read", "update"]), allow.group("Admin").to(["read"])]),
         contactPhone: a.string().required(),
         has80G: a.boolean().default(false),
         childrenCount: a.integer().default(0),
@@ -59,6 +63,9 @@ const schema = a
         demandsTotal: a
           .integer()
           .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.authenticated().to(["read"]), allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
+        // Textract's reading of docKeys compared with the typed details (JSON text, see src/lib/docCheck.ts).
+        // Written only by santa-api. Private like pan, which it repeats.
+        docCheck: a.string().authorization((allow) => [allow.owner().to(["read"]), allow.group("Admin").to(["read"])]),
       })
       .secondaryIndexes((index) => [index("status"), index("owner")])
       .authorization((allow) => [
@@ -79,12 +86,16 @@ const schema = a
         unitPricePaise: a.integer().required(),
         amountAskedPaise: a.integer().required(),
         amountRaisedPaise: a.integer().required(),
-        priceLink: a.string().required(),
+        priceLink: a.string(),
+        priceProofKey: a.string(),
         mrpPaise: a.integer().required(),
         beneficiaryFirstName: a.string(),
         ageGroup: a.string(),
+        beneficiaryGroup: a.ref("BeneficiaryGroup"),
         story: a.string(),
         mediaKey: a.string(),
+        personKey: a.string(),
+        videoKey: a.string(),
         status: a.ref("EntryStatus").required(),
         fundedAt: a.string(),
         orderBy: a.string(),
@@ -154,6 +165,10 @@ const schema = a
       status: a.ref("EntryStatus"),
       fundBalancePaise: a.integer(),
     }),
+    DocCheckResult: a.customType({
+      ngoId: a.id().required(),
+      docCheck: a.string().required(),
+    }),
     PayoutLine: a.customType({
       entryId: a.id().required(),
       item: a.string().required(),
@@ -166,6 +181,14 @@ const schema = a
       funded: a.ref("PayoutLine").required().array().required(),
       skipped: a.ref("PayoutLine").required().array().required(),
       balancePaise: a.integer().required(),
+    }),
+    NgoGift: a.customType({
+      id: a.id().required(),
+      entryId: a.id().required(),
+      donorName: a.string().required(),
+      donorRef: a.string(),
+      amountPaise: a.integer().required(),
+      givenOn: a.string().required(),
     }),
     LeaderboardRow: a.customType({
       rank: a.integer().required(),
@@ -190,8 +213,10 @@ const schema = a
       itemKeyword: a.ref("ItemKeyword").required(),
       beneficiaryFirstName: a.string(),
       ageGroup: a.string(),
+      beneficiaryGroup: a.ref("BeneficiaryGroup"),
       story: a.string(),
       mediaKey: a.string(),
+      videoKey: a.string(),
       amountAskedPaise: a.integer().required(),
       amountRaisedPaise: a.integer().required(),
       remainingPaise: a.integer().required(),
@@ -210,12 +235,16 @@ const schema = a
         itemKeyword: a.ref("ItemKeyword").required(),
         quantity: a.integer().required(),
         unitPricePaise: a.integer().required(),
-        priceLink: a.string().required(),
+        priceLink: a.string(),
+        priceProofKey: a.string(),
         mrpPaise: a.integer().required(),
         beneficiaryFirstName: a.string(),
         ageGroup: a.string(),
+        beneficiaryGroup: a.ref("BeneficiaryGroup"),
         story: a.string(),
         mediaKey: a.string(),
+        personKey: a.string(),
+        videoKey: a.string(),
       })
       .returns(a.ref("Entry"))
       .authorization((allow) => [allow.group("NGO")])
@@ -244,6 +273,12 @@ const schema = a
       .returns(a.ref("Entry"))
       .authorization((allow) => [allow.group("Admin")])
       .handler(a.handler.function(santaApi)),
+    checkNgoDocuments: a
+      .mutation()
+      .arguments({ ngoId: a.id().required() })
+      .returns(a.ref("DocCheckResult"))
+      .authorization((allow) => [allow.group("Admin"), allow.group("NGO")])
+      .handler(a.handler.function(santaApi)),
     runSantaFundPayout: a
       .mutation()
       .arguments({ force: a.boolean() })
@@ -255,6 +290,12 @@ const schema = a
       .arguments({ date: a.string(), days: a.integer() })
       .returns(a.ref("FundState"))
       .authorization((allow) => [allow.group("Admin")])
+      .handler(a.handler.function(santaApi)),
+    // Who gave to the caller's own entries. Donation rows themselves stay readable only by the donor and admins.
+    getMyNgoGifts: a
+      .query()
+      .returns(a.ref("NgoGift").required().array().required())
+      .authorization((allow) => [allow.group("NGO")])
       .handler(a.handler.function(santaApi)),
     getNgoLeaderboard: a
       .query()

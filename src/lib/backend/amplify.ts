@@ -43,6 +43,11 @@ async function everyPage<T>(fetchPage: (page: Page) => Promise<Reply<T[]> & { ne
   return rows;
 }
 
+/** Textract takes a few seconds, so registering doesn't wait for it. The admin can run it again. */
+function checkInBackground(ngoId: string) {
+  void askOptional(client.mutations.checkNgoDocuments({ ngoId })).catch((e) => console.warn("Document check failed", e));
+}
+
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "");
 
 // ---------- Login ----------
@@ -95,14 +100,20 @@ async function asVisitor(): Promise<{ authMode: "userPool" | "apiKey" }> {
   return { authMode: tokens ? "userPool" : "apiKey" };
 }
 
+/** What visitors and donors may read: everything except pan and docCheck, which the API refuses them. */
+const PUBLIC_NGO_FIELDS = [
+  "id", "owner", "name", "type", "city", "address", "regNumber", "darpanId", "contactPhone", "has80G", "childrenCount",
+  "elderlyCount", "otherCount", "about", "docKeys", "introMediaKeys", "status", "demandsCompleted", "demandsTotal",
+] as const;
+
 async function approvedNgos(): Promise<Ngo[]> {
   const mode = await asVisitor();
-  const rows = await everyPage((page) => client.models.Ngo.listNgoByStatus({ status: "Approved" }, { ...page, ...mode }));
+  const rows = await everyPage((page) => client.models.Ngo.listNgoByStatus({ status: "Approved" }, { ...page, ...mode, selectionSet: PUBLIC_NGO_FIELDS }));
   return rows.map(toNgo);
 }
 
 async function approvedNgo(id: string): Promise<Ngo | null> {
-  const row = await askOptional(client.models.Ngo.get({ id }, await asVisitor()));
+  const row = await askOptional(client.models.Ngo.get({ id }, { ...(await asVisitor()), selectionSet: PUBLIC_NGO_FIELDS }));
   const ngo = row && toNgo(row);
   return ngo?.status === "Approved" ? ngo : null;
 }
@@ -189,13 +200,16 @@ export const amplifyBackend: Backend = {
     if (await findMyNgo()) throw new Error("You have already registered an organization.");
     const ngo = await ask(client.models.Ngo.create(input));
     registered = { owner: await myOwnerId(), ngoId: ngo.id };
+    checkInBackground(ngo.id);
     return toNgo(ngo);
   },
 
   async updateMyNgo(input) {
     const ngo = await findMyNgo();
     if (!ngo) throw new Error("Register your organization first.");
-    return toNgo(await ask(client.models.Ngo.update({ id: ngo.id, ...input })));
+    const saved = toNgo(await ask(client.models.Ngo.update({ id: ngo.id, ...input })));
+    checkInBackground(ngo.id);
+    return saved;
   },
 
   async listMyEntries() {
@@ -203,6 +217,8 @@ export const amplifyBackend: Backend = {
     if (!ngo) return [];
     return (await everyPage((page) => client.models.Entry.listEntryByNgoId({ ngoId: ngo.id }, page))).map(toEntry);
   },
+
+  listGiftsToMyNgo: async () => (await ask(client.queries.getMyNgoGifts())).map(withoutNulls),
 
   createEntry: async (input) => toEntry(await ask(client.mutations.createEntry(input))),
   markOrdered: async (entryId) => toEntry(await ask(client.mutations.markOrdered({ entryId }))),
@@ -212,6 +228,10 @@ export const amplifyBackend: Backend = {
   listEntries: async () => (await everyPage((page) => client.models.Entry.list(page))).map(toEntry),
   setNgoStatus: async (id, status) => toNgo(await ask(client.models.Ngo.update({ id, status }))),
   reviewProof: async (entryId, approve) => toEntry(await ask(client.mutations.reviewProof({ entryId, approve }))),
+  async checkNgoDocuments(ngoId) {
+    await ask(client.mutations.checkNgoDocuments({ ngoId }));
+    return toNgo(await ask(client.models.Ngo.get({ id: ngoId })));
+  },
 
   getFundState: async () => toFundState(await askOptional(client.models.FundState.get({ id: "main" }, await asVisitor()))),
   setDemoDate: async (date) => toFundState(await ask(client.mutations.setDemoDate({ date }))),
@@ -251,5 +271,13 @@ export const amplifyBackend: Backend = {
     const donorId = await myOwnerId();
     const rows = await everyPage((page) => client.models.Donation.listDonationByDonorId({ donorId }, page));
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(toDonation);
+  },
+
+  async listMyNotifications() {
+    const userId = await myOwnerId();
+    const rows = await everyPage((page) => client.models.Notification.listNotificationByUserId({ userId }, page));
+    return rows
+      .map((n) => ({ id: n.id, text: n.text, entryId: n.entryId ?? undefined, read: n.read ?? false, createdAt: n.createdAt }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 };

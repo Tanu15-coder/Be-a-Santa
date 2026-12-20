@@ -1,11 +1,14 @@
 import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, todayIST } from "../dates";
+import { checkDocumentText } from "../docCheck";
 import { applyDonation, donationProblem } from "../funding";
+import { giftsToEntries } from "../gifts";
+import { buildNotifications, notifiableChange } from "../notify";
 import { payoutDue, planPayout } from "../payout";
-import { amountProblem, postingBlock } from "../rules";
+import { amountProblem, postingBlock, productProblem, wishProblem } from "../rules";
 import { rankDemands, rankWishes } from "../scores";
 import { buildSeed } from "../seed";
-import type { Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
+import type { AppNotification, Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
 
 // Runs the pages on sample data in this browser. The payout and proof steps are
 // simplified stand-ins for the Lambdas described in the Build Spec, not a second implementation.
@@ -199,6 +202,11 @@ export const mockBackend: Backend = {
     return done(state.entries.filter((e) => e.ngoId === ngo?.id));
   },
 
+  async listGiftsToMyNgo() {
+    const ngo = myNgo();
+    return done(giftsToEntries(state.entries.filter((e) => e.ngoId === ngo?.id).map((e) => e.id), state.donations, state.ledger));
+  },
+
   async createEntry(input) {
     const ngo = myNgo();
     if (!ngo) throw new Error("Register your organization first.");
@@ -206,7 +214,9 @@ export const mockBackend: Backend = {
     const problem =
       postingBlock(ngo, state.entries.filter((e) => e.ngoId === ngo.id), input.kind) ??
       amountProblem(input.kind, amount) ??
-      (input.unitPricePaise > input.mrpPaise ? "The price for one can't be more than the MRP." : null);
+      productProblem(input) ??
+      (input.kind === "Wish" ? wishProblem(input) : null) ??
+      (input.unitPricePaise > input.mrpPaise ? `The price for one can't be more than the ${input.priceLink ? "MRP" : "shop price"}.` : null);
     if (problem) throw new Error(problem);
     const entry: Entry = {
       ...input, id: crypto.randomUUID(), ngoId: ngo.id, ngoName: ngo.name, ngoCity: ngo.city, amountAskedPaise: amount,
@@ -258,6 +268,16 @@ export const mockBackend: Backend = {
     return done(Object.assign(findNgo(ngoId), { status }));
   },
 
+  async checkNgoDocuments(ngoId) {
+    const ngo = findNgo(ngoId);
+    if (state.session?.role !== "Admin" && ngo.owner !== state.session?.id) throw new Error("You can only check your own NGO's documents.");
+    // There is no Textract here: pretend each document shows the name and registration number,
+    // so the admin page has something to show. PAN and Darpan ID then come out as not found.
+    const text = ngo.docKeys.length ? `${ngo.name}\nRegistration No: ${ngo.regNumber}` : "";
+    ngo.docCheck = checkDocumentText(ngo, text, todayIST(), { read: ngo.docKeys.length, failed: 0 });
+    return done(ngo);
+  },
+
   async reviewProof(entryId, approve) {
     need("Admin");
     const entry = findEntry(entryId);
@@ -304,7 +324,8 @@ export const mockBackend: Backend = {
     const rows = rankWishes(state.entries, today(), state.ngos).map((w) => ({
       rank: w.rank, entryId: w.entry.id, ngoId: w.entry.ngoId, ngoName: w.entry.ngoName, ngoCity: w.entry.ngoCity,
       item: w.entry.item, itemKeyword: w.entry.itemKeyword, beneficiaryFirstName: w.entry.beneficiaryFirstName,
-      ageGroup: w.entry.ageGroup, story: w.entry.story, mediaKey: w.entry.mediaKey,
+      ageGroup: w.entry.ageGroup, beneficiaryGroup: w.entry.beneficiaryGroup, story: w.entry.story,
+      mediaKey: w.entry.mediaKey, videoKey: w.entry.videoKey,
       amountAskedPaise: w.entry.amountAskedPaise, amountRaisedPaise: w.entry.amountRaisedPaise,
       remainingPaise: w.remainingPaise, score: w.score,
       remainingPoints: w.remaining, waitingPoints: w.waiting, storyPoints: w.story,
@@ -351,16 +372,42 @@ export const mockBackend: Backend = {
     const user = need("Donor");
     return done(state.donations.filter((d) => d.donorId === user.id));
   },
+
+  async listMyNotifications() {
+    const user = state.session;
+    if (!user) throw new Error("Please log in first.");
+    return done(mockNotifications(user.id));
+  },
 };
+
+/**
+ * The mock has no stream, so it shows the notification for each entry's current status:
+ * the same rows the notify Lambda would have written when the entry got there.
+ */
+function mockNotifications(userId: string): AppNotification[] {
+  const rows: AppNotification[] = [];
+  for (const entry of state.entries) {
+    const status = notifiableChange(undefined, entry);
+    if (!status) continue;
+    const owner = state.ngos.find((n) => n.id === entry.ngoId)?.owner;
+    const donors = state.donations.filter((d) => d.entryId === entry.id && d.status === "Paid").map((d) => d.donorId);
+    const when = entry.deliveredAt ?? entry.orderedAt ?? entry.fundedAt ?? entry.createdAt;
+    for (const row of buildNotifications(entry, status, owner, donors)) {
+      if (row.userId === userId) rows.push({ id: row.id, text: row.text, entryId: row.entryId, read: false, createdAt: when });
+    }
+  }
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 
 function publicEntries(): Entry[] {
   const approved = new Set(state.ngos.filter((n) => n.status === "Approved").map((n) => n.id));
   return state.entries.filter((e) => approved.has(e.ngoId) && e.status !== "Cancelled");
 }
 
-/** A drawn stand-in for the seed's photos, which exist only as keys. Videos have none. */
+/** The seed's photos are in public/seed-photos/ under their keys. Other seed pictures, such as certificates, get a drawn stand-in. Videos have none. */
 function samplePicture(key: string): string | null {
   if (!key.includes("seed") || !/\.(jpe?g|png|webp)$/i.test(key)) return null;
+  if (/^(wish-media|proof)\//.test(key)) return `${import.meta.env.BASE_URL}seed-photos/${key}`;
   const name = (key.split("/").pop() ?? "").replace(/^seed-|\.\w+$/g, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
 <rect width="640" height="420" fill="#12463a"/><circle cx="520" cy="90" r="60" fill="#f2b134" opacity=".9"/>

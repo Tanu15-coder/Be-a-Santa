@@ -44,6 +44,8 @@ main:has(> .night:first-child) { padding-top: 0; }
 .need-card { border-radius: 20px; padding: 1.4rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; min-width: 0; }
 .need-card-art { position: relative; display: grid; justify-items: center; }
 .need-card-art .item-art { width: 190px; }
+.need-card-art .pub-photo { height: 190px; aspect-ratio: auto; border-radius: 14px; }
+.need-card-art .story-badge { z-index: 1; }
 .story-badge { position: absolute; right: 0; top: 0; background: var(--snow); }
 .need-card-words { display: grid; gap: .2rem; align-content: start; }
 .need-card h3 { font-size: 1.65rem; }
@@ -92,8 +94,10 @@ main:has(> .night:first-child) { padding-top: 0; }
 .peek > .character { position: absolute; right: 48px; bottom: 100%; width: 118px; }
 .pub-filters { position: relative; display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: end; background: var(--snow); border-radius: 20px; padding: 1.2rem 1.4rem; }
 .pub-filters > label:not(.check) { display: grid; gap: .25rem; font-weight: 600; flex: 1 1 10rem; }
-.pub-filters select { width: 100%; min-height: 48px; font-weight: 500; padding: .4rem .7rem; border: 2px solid var(--edge); border-radius: 10px; background: var(--snow); color: inherit; }
+.pub-filters select, .pub-filters input:not([type="checkbox"]) { width: 100%; min-height: 48px; font-weight: 500; padding: .4rem .7rem; border: 2px solid var(--edge); border-radius: 10px; background: var(--snow); color: inherit; }
 .pub-filters .check { min-height: 48px; }
+.pub-filter-amount { flex: 1 1 15rem; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem; border: 0; margin: 0; padding: 0; }
+.pub-filter-amount legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 
 .pub-entry { display: grid; gap: 2rem 2.5rem; grid-template-columns: minmax(0, 1fr) minmax(300px, 390px); align-items: start; }
 .pub-entry-main { display: grid; gap: 2rem; min-width: 0; }
@@ -233,6 +237,7 @@ main:has(> .night:first-child) { padding-top: 0; }
 .gift { border-radius: 20px; padding: clamp(1.2rem, 3vw, 1.7rem); display: grid; gap: 1.3rem; min-width: 0; }
 .gift-head { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 1rem 1.2rem; align-items: start; }
 .gift-art { border-radius: 14px; padding: .7rem; }
+.gift-photo .pub-photo { aspect-ratio: 1; border-radius: 14px; }
 .gift-words { display: grid; gap: .15rem; }
 .gift h3 { font-size: 1.55rem; }
 .updates { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }

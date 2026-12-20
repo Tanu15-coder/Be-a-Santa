@@ -1,5 +1,6 @@
+import type { NgoGift } from "../gifts";
 import type { PayoutLine } from "../payout";
-import type { Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
+import type { BeneficiaryGroup, Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
 export type SignUpRole = Exclude<Role, "Admin">;
 
@@ -21,7 +22,7 @@ export interface SignUpInput {
 }
 
 /** The profile fields an NGO fills in. Status and counters belong to the admin and the server. */
-export type NgoInput = Omit<Ngo, "id" | "owner" | "status" | "demandsCompleted" | "demandsTotal">;
+export type NgoInput = Omit<Ngo, "id" | "owner" | "status" | "demandsCompleted" | "demandsTotal" | "docCheck">;
 
 export interface EntryInput {
   kind: EntryKind;
@@ -30,14 +31,18 @@ export interface EntryInput {
   quantity: number;
   unitPricePaise: number;
   mrpPaise: number;
-  priceLink: string;
+  priceLink?: string;
+  priceProofKey?: string;
   beneficiaryFirstName?: string;
   ageGroup?: string;
+  beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
   mediaKey?: string;
+  personKey?: string;
+  videoKey?: string;
 }
 
-export type UploadFolder = "ngo-docs" | "wish-media" | "proof";
+export type UploadFolder = "ngo-docs" | "wish-media" | "bills" | "proof";
 
 export type { PayoutLine } from "../payout";
 
@@ -119,8 +124,10 @@ export interface WishFeedRow {
   itemKeyword: ItemKeyword;
   beneficiaryFirstName?: string;
   ageGroup?: string;
+  beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
   mediaKey?: string;
+  videoKey?: string;
   amountAskedPaise: number;
   amountRaisedPaise: number;
   remainingPaise: number;
@@ -128,6 +135,15 @@ export interface WishFeedRow {
   remainingPoints: number;
   waitingPoints: number;
   storyPoints: number;
+}
+
+/** A status update written by the notify Lambda from the Entry table's DynamoDB stream. */
+export interface AppNotification {
+  id: string;
+  text: string;
+  entryId?: string;
+  read: boolean;
+  createdAt: string;
 }
 
 /**
@@ -150,6 +166,8 @@ export interface Backend {
   registerNgo(input: NgoInput): Promise<Ngo>;
   updateMyNgo(input: NgoInput): Promise<Ngo>;
   listMyEntries(): Promise<Entry[]>;
+  /** Who gave to the NGO's own entries, newest first. */
+  listGiftsToMyNgo(): Promise<NgoGift[]>;
   createEntry(input: EntryInput): Promise<Entry>;
   markOrdered(entryId: string): Promise<Entry>;
   submitProof(entryId: string, proofKey: string): Promise<Entry>;
@@ -157,6 +175,8 @@ export interface Backend {
   listNgos(): Promise<Ngo[]>;
   listEntries(): Promise<Entry[]>;
   setNgoStatus(ngoId: string, status: NgoStatus): Promise<Ngo>;
+  /** Runs Textract on the NGO's documents and stores the flags on the NGO. Admin, or the NGO itself. */
+  checkNgoDocuments(ngoId: string): Promise<Ngo>;
   reviewProof(entryId: string, approve: boolean): Promise<Entry>;
 
   getFundState(): Promise<FundState>;
@@ -183,4 +203,8 @@ export interface Backend {
   donate(input: DonateInput): Promise<DonateResult>;
   /** The logged-in donor's gifts, newest first. */
   listMyDonations(): Promise<Donation[]>;
+
+  // Logged-in donors and NGOs.
+  /** The logged-in user's notifications, newest first. */
+  listMyNotifications(): Promise<AppNotification[]>;
 }

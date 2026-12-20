@@ -10,14 +10,19 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import { DetectLabelsCommand, RekognitionClient } from "@aws-sdk/client-rekognition";
-import type { Entry, EntryKind, FundState, ItemKeyword, Ngo } from "../../../src/types/models";
+import { TextractClient } from "@aws-sdk/client-textract";
+import type { BeneficiaryGroup, Entry, EntryKind, FundState, ItemKeyword, Ngo } from "../../../src/types/models";
 import { addDays, currentDay } from "../../../src/lib/dates";
+import { checkDocumentText } from "../../../src/lib/docCheck";
 import { applyDonation, donationProblem } from "../../../src/lib/funding";
+import { giftsToEntries } from "../../../src/lib/gifts";
 import { formatRupees } from "../../../src/lib/money";
 import { payoutDue, planPayout } from "../../../src/lib/payout";
 import { isVideoKey, proofCheck } from "../../../src/lib/proof";
-import { amountProblem, postingBlock } from "../../../src/lib/rules";
+import { amountProblem, postingBlock, productProblem, wishProblem } from "../../../src/lib/rules";
 import { rankDemands, rankWishes } from "../../../src/lib/scores";
+import type { Donation, FundLedgerRow } from "../../../src/lib/backend/types";
+import { readDocuments } from "./textract";
 
 // Every rule from the Build Spec in one Lambda, routed by the GraphQL field name.
 // The scoring, payout and donation rules come from src/lib, shared with the site and its tests.
@@ -25,6 +30,7 @@ import { rankDemands, rankWishes } from "../../../src/lib/scores";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient(), { marshallOptions: { removeUndefinedValues: true } });
 const rekognition = new RekognitionClient();
+const textract = new TextractClient();
 
 const T = {
   entry: process.env.ENTRY_TABLE!,
@@ -106,7 +112,8 @@ const isConditionFailure = (e: unknown) =>
 async function createEntry(event: AppSyncResolverEvent<Args>) {
   const a = event.arguments as {
     kind: EntryKind; item: string; itemKeyword: ItemKeyword; quantity: number; unitPricePaise: number;
-    priceLink: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; story?: string; mediaKey?: string;
+    priceLink?: string; priceProofKey?: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; beneficiaryGroup?: BeneficiaryGroup;
+    story?: string; mediaKey?: string; personKey?: string; videoKey?: string;
   };
   const ngo = await myNgo(event);
   const mine = (await scan<Entry>(T.entry)).filter((e) => e.ngoId === ngo.id);
@@ -115,18 +122,20 @@ async function createEntry(event: AppSyncResolverEvent<Args>) {
     postingBlock(ngo, mine, a.kind) ??
     (!Number.isInteger(a.quantity) || a.quantity < 1 ? "Quantity must be at least 1." : null) ??
     (!Number.isInteger(a.unitPricePaise) || a.unitPricePaise < 100 ? "The price must be at least ₹1." : null) ??
-    (a.unitPricePaise > a.mrpPaise ? `The price can't be above the MRP of ${formatRupees(a.mrpPaise)}.` : null) ??
+    (a.unitPricePaise > a.mrpPaise ? `The price can't be above the ${a.priceLink ? "MRP" : "shop price"} of ${formatRupees(a.mrpPaise)}.` : null) ??
     amountProblem(a.kind, amountAskedPaise) ??
-    (a.kind === "Wish" && !a.beneficiaryFirstName?.trim() ? "A wish needs the child's or person's first name." : null);
+    productProblem(a) ??
+    (a.kind === "Wish" ? wishProblem(a) : null);
   if (problem) throw new Error(problem);
 
   const entry = {
     id: randomUUID(),
     ngoId: ngo.id, ngoName: ngo.name, ngoCity: ngo.city,
     kind: a.kind, item: a.item.trim(), itemKeyword: a.itemKeyword, quantity: a.quantity,
-    unitPricePaise: a.unitPricePaise, mrpPaise: a.mrpPaise, priceLink: a.priceLink,
+    unitPricePaise: a.unitPricePaise, mrpPaise: a.mrpPaise, priceLink: a.priceLink || undefined, priceProofKey: a.priceProofKey,
     amountAskedPaise, amountRaisedPaise: 0, status: "Open",
-    beneficiaryFirstName: a.beneficiaryFirstName, ageGroup: a.ageGroup, story: a.story, mediaKey: a.mediaKey,
+    beneficiaryFirstName: a.beneficiaryFirstName, ageGroup: a.ageGroup, beneficiaryGroup: a.beneficiaryGroup,
+    story: a.story, mediaKey: a.mediaKey, personKey: a.personKey, videoKey: a.videoKey,
     ...stamp("Entry"),
   };
   await db.send(
@@ -212,6 +221,41 @@ async function submitProof(event: AppSyncResolverEvent<Args>) {
     }),
   );
   return res.Attributes;
+}
+
+/**
+ * NGO verification, step 1 of 2: Textract reads the registration documents and the typed
+ * name, registration number, PAN and Darpan ID are compared with what it found.
+ * Step 2 is the admin, who sees both side by side and approves or rejects by hand.
+ */
+async function checkNgoDocuments(event: AppSyncResolverEvent<Args>) {
+  const ngoId = event.arguments.ngoId as string;
+  const got = await db.send(new GetCommand({ TableName: T.ngo, Key: { id: ngoId } }));
+  const ngo = got.Item as Ngo | undefined;
+  if (!ngo) throw new Error("That NGO doesn't exist.");
+  const groups = ((event.identity as AppSyncIdentityCognito | null)?.groups ?? []) as string[];
+  if (!groups.includes("Admin") && ngo.owner !== ownerOf(event)) throw new Error("You can only check your own NGO's documents.");
+
+  const bucket = process.env.STORAGE_BUCKET;
+  if (!bucket) throw new Error("Document storage isn't set up.");
+  const docs = await readDocuments(textract, bucket, ngo.docKeys ?? []);
+  const check = checkDocumentText(ngo, docs.text, currentDay(await getFund()), { read: docs.read, failed: docs.failed });
+  const docCheck = JSON.stringify(check);
+  await db.send(
+    new UpdateCommand({
+      TableName: T.ngo, Key: { id: ngoId },
+      UpdateExpression: "SET docCheck = :check, updatedAt = :now",
+      ExpressionAttributeValues: { ":check": docCheck, ":now": now() },
+    }),
+  );
+  return { ngoId, docCheck };
+}
+
+/** Who gave to the caller's own entries, by name and short donor ID. */
+async function getMyNgoGifts(event: AppSyncResolverEvent<Args>) {
+  const ngo = await myNgo(event);
+  const [entries, donations, ledger] = await Promise.all([scan<Entry>(T.entry), scan<Donation>(T.donation), scan<FundLedgerRow>(T.ledger)]);
+  return giftsToEntries(entries.filter((e) => e.ngoId === ngo.id).map((e) => e.id), donations, ledger);
 }
 
 // ---------- Donor ----------
@@ -392,7 +436,8 @@ async function getWishFeed(event: AppSyncResolverEvent<Args>) {
     .map((w) => ({
       rank: w.rank, entryId: w.entry.id, ngoId: w.entry.ngoId, ngoName: w.entry.ngoName, ngoCity: w.entry.ngoCity,
       item: w.entry.item, itemKeyword: w.entry.itemKeyword, beneficiaryFirstName: w.entry.beneficiaryFirstName,
-      ageGroup: w.entry.ageGroup, story: w.entry.story, mediaKey: w.entry.mediaKey,
+      ageGroup: w.entry.ageGroup, beneficiaryGroup: w.entry.beneficiaryGroup, story: w.entry.story,
+      mediaKey: w.entry.mediaKey, videoKey: w.entry.videoKey,
       amountAskedPaise: w.entry.amountAskedPaise, amountRaisedPaise: w.entry.amountRaisedPaise,
       remainingPaise: w.remainingPaise, score: w.score,
       remainingPoints: w.remaining, waitingPoints: w.waiting, storyPoints: w.story,
@@ -411,8 +456,10 @@ export const handler = async (event: Event) => {
     case "submitProof": return submitProof(event);
     case "donate": return donate(event);
     case "reviewProof": return reviewProof(event);
+    case "checkNgoDocuments": return checkNgoDocuments(event);
     case "setDemoDate": return setDemoDate(event);
     case "runSantaFundPayout": return runSantaFundPayout(Boolean(event.arguments.force));
+    case "getMyNgoGifts": return getMyNgoGifts(event);
     case "getNgoLeaderboard": return getNgoLeaderboard();
     case "getWishFeed": return getWishFeed(event);
     default: throw new Error(`Unknown operation ${event.fieldName}`);

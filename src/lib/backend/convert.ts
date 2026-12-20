@@ -1,3 +1,4 @@
+import { parseDocCheck } from "../docCheck";
 import type { Entry, FundState, Ngo, Role } from "../../types/models";
 import type { Donation, FundLedgerRow } from "./types";
 
@@ -13,11 +14,13 @@ export function withoutNulls<T extends object>(row: T): WithoutNulls<T> {
 
 /** A new registration has no status or counters until an admin or the server sets them. */
 export function toNgo(row: object): Ngo {
-  return {
+  const ngo = {
     about: "", has80G: false, childrenCount: 0, elderlyCount: 0, otherCount: 0, docKeys: [], introMediaKeys: [],
     status: "Pending", demandsCompleted: 0, demandsTotal: 0,
     ...withoutNulls(row),
   } as unknown as Ngo;
+  // Stored as JSON text by the Lambda.
+  return { ...ngo, docCheck: parseDocCheck(ngo.docCheck) };
 }
 
 export const toEntry = (row: object) => withoutNulls(row) as unknown as Entry;
