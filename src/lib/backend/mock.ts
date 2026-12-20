@@ -5,7 +5,7 @@ import { applyDonation, donationProblem } from "../funding";
 import { giftsToEntries } from "../gifts";
 import { buildNotifications, notifiableChange } from "../notify";
 import { payoutDue, planPayout } from "../payout";
-import { amountProblem, postingBlock, wishProblem } from "../rules";
+import { amountProblem, postingBlock, productProblem, wishProblem } from "../rules";
 import { rankDemands, rankWishes } from "../scores";
 import { buildSeed } from "../seed";
 import type { AppNotification, Backend, Donation, FundLedgerRow, PayoutResult, SessionUser } from "./types";
@@ -214,8 +214,9 @@ export const mockBackend: Backend = {
     const problem =
       postingBlock(ngo, state.entries.filter((e) => e.ngoId === ngo.id), input.kind) ??
       amountProblem(input.kind, amount) ??
+      productProblem(input) ??
       (input.kind === "Wish" ? wishProblem(input) : null) ??
-      (input.unitPricePaise > input.mrpPaise ? "The price for one can't be more than the MRP." : null);
+      (input.unitPricePaise > input.mrpPaise ? `The price for one can't be more than the ${input.priceLink ? "MRP" : "shop price"}.` : null);
     if (problem) throw new Error(problem);
     const entry: Entry = {
       ...input, id: crypto.randomUUID(), ngoId: ngo.id, ngoName: ngo.name, ngoCity: ngo.city, amountAskedPaise: amount,

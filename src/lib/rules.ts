@@ -58,11 +58,23 @@ export function amountProblem(kind: EntryKind, amountPaise: number): string | nu
   return `This comes to ${formatRupees(amountPaise)}. A ${kind.toLowerCase()} can ask for at most ${formatRupees(cap)}.`;
 }
 
-/** A wish says who it is for and always has a photo. A video is optional. */
-export function wishProblem(w: { beneficiaryFirstName?: string; beneficiaryGroup?: string; mediaKey?: string; videoKey?: string }): string | null {
+const isPhotoKey = (key?: string) => !!key && !/\.mp4$/i.test(key);
+
+/** Every post shows the product and proves its price: a link and price screenshot, or a bill when there is no link. */
+export function productProblem(p: { mediaKey?: string; priceLink?: string; priceProofKey?: string }): string | null {
+  if (!isPhotoKey(p.mediaKey)) return "Add a photo or screenshot of the product.";
+  if (p.priceLink && !isWebLink(p.priceLink)) return "Paste the full link to the product, starting with https://";
+  if (!isPhotoKey(p.priceProofKey)) {
+    return p.priceLink ? "Add a screenshot of the product page that shows the price." : "Add a photo of the bill, or of the shop's written price.";
+  }
+  return null;
+}
+
+/** A wish says who it is for. Their photo and a video are optional. */
+export function wishProblem(w: { beneficiaryFirstName?: string; beneficiaryGroup?: string; personKey?: string; videoKey?: string }): string | null {
   if (!w.beneficiaryFirstName?.trim()) return "A wish needs the child's or person's first name.";
   if (!w.beneficiaryGroup || !(BENEFICIARY_GROUPS as readonly string[]).includes(w.beneficiaryGroup)) return "Choose who the wish is for.";
-  if (!w.mediaKey || /\.mp4$/i.test(w.mediaKey)) return "A wish needs a photo of the person.";
+  if (w.personKey && !isPhotoKey(w.personKey)) return "The person's photo must be a picture.";
   if (w.videoKey && !/\.mp4$/i.test(w.videoKey)) return "The video story must be an MP4 file.";
   return null;
 }

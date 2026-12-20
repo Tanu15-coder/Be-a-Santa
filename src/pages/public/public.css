@@ -237,6 +237,7 @@ main:has(> .night:first-child) { padding-top: 0; }
 .gift { border-radius: 20px; padding: clamp(1.2rem, 3vw, 1.7rem); display: grid; gap: 1.3rem; min-width: 0; }
 .gift-head { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 1rem 1.2rem; align-items: start; }
 .gift-art { border-radius: 14px; padding: .7rem; }
+.gift-photo .pub-photo { aspect-ratio: 1; border-radius: 14px; }
 .gift-words { display: grid; gap: .15rem; }
 .gift h3 { font-size: 1.55rem; }
 .updates { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }

@@ -11,7 +11,7 @@ import { isOpen } from "../../lib/scores";
 import type { Entry } from "../../types/models";
 import { NGO_TYPES } from "../ngo/labels";
 import { entryPath, isDelivered, ITEM_TONE, needName, peopleLine } from "./helpers";
-import { GivePanel, ProofPhoto, WishCard } from "./parts";
+import { EntryPhoto, GivePanel, ProofPhoto, WishCard } from "./parts";
 
 export function NgoPage() {
   const { id = "" } = useParams();
@@ -84,12 +84,16 @@ function DemandRow({ entry: loaded }: { entry: Entry }) {
   const [entry, setEntry] = useState(loaded);
   return (
     <article className="demand-row">
-      <div className={`gift-art ${ITEM_TONE[entry.itemKeyword]}`}><ItemArt keyword={entry.itemKeyword} /></div>
+      {entry.mediaKey
+        ? <div className="gift-photo"><EntryPhoto mediaKey={entry.mediaKey} itemKeyword={entry.itemKeyword} alt={entry.item} /></div>
+        : <div className={`gift-art ${ITEM_TONE[entry.itemKeyword]}`}><ItemArt keyword={entry.itemKeyword} /></div>}
       <div>
         <h3><Link to={entryPath(entry)}>{needName(entry)}</Link></h3>
         <p className="soft">
           {entry.quantity} × {formatRupees(entry.unitPricePaise)}.{" "}
-          <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">See the product<span className="sr-only"> (opens a new tab)</span></a>
+          {entry.priceLink
+            ? <a href={entry.priceLink} target="_blank" rel="noreferrer noopener">See the product<span className="sr-only"> (opens a new tab)</span></a>
+            : <Link to={entryPath(entry)}>See the product and bill</Link>}
         </p>
       </div>
       <button type="button" className={`button button-small ${giving ? "button-quiet" : ""}`} aria-expanded={giving} onClick={() => setGiving(!giving)}>

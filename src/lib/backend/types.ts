@@ -31,16 +31,18 @@ export interface EntryInput {
   quantity: number;
   unitPricePaise: number;
   mrpPaise: number;
-  priceLink: string;
+  priceLink?: string;
+  priceProofKey?: string;
   beneficiaryFirstName?: string;
   ageGroup?: string;
   beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
   mediaKey?: string;
+  personKey?: string;
   videoKey?: string;
 }
 
-export type UploadFolder = "ngo-docs" | "wish-media" | "proof";
+export type UploadFolder = "ngo-docs" | "wish-media" | "bills" | "proof";
 
 export type { PayoutLine } from "../payout";
 

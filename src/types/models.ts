@@ -79,14 +79,19 @@ export interface Entry {
   unitPricePaise: number;
   amountAskedPaise: number;
   amountRaisedPaise: number;
-  priceLink: string;
+  /** Missing when the item is bought in a shop. Then priceProofKey is the bill. */
+  priceLink?: string;
+  /** The price screenshot of an online item, or the bill of a shop item. Posts from before December 20 have none. */
+  priceProofKey?: string;
   mrpPaise: number;
   beneficiaryFirstName?: string;
   ageGroup?: string;
   beneficiaryGroup?: BeneficiaryGroup;
   story?: string;
-  /** The wish's photo. Every new wish has one. */
+  /** The product's photo or screenshot. Every new post has one. */
   mediaKey?: string;
+  /** An optional photo of the person a wish is for. */
+  personKey?: string;
   /** An optional video story. */
   videoKey?: string;
   status: EntryStatus;

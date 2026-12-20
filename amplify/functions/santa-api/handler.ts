@@ -19,7 +19,7 @@ import { giftsToEntries } from "../../../src/lib/gifts";
 import { formatRupees } from "../../../src/lib/money";
 import { payoutDue, planPayout } from "../../../src/lib/payout";
 import { isVideoKey, proofCheck } from "../../../src/lib/proof";
-import { amountProblem, postingBlock, wishProblem } from "../../../src/lib/rules";
+import { amountProblem, postingBlock, productProblem, wishProblem } from "../../../src/lib/rules";
 import { rankDemands, rankWishes } from "../../../src/lib/scores";
 import type { Donation, FundLedgerRow } from "../../../src/lib/backend/types";
 import { readDocuments } from "./textract";
@@ -112,8 +112,8 @@ const isConditionFailure = (e: unknown) =>
 async function createEntry(event: AppSyncResolverEvent<Args>) {
   const a = event.arguments as {
     kind: EntryKind; item: string; itemKeyword: ItemKeyword; quantity: number; unitPricePaise: number;
-    priceLink: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; beneficiaryGroup?: BeneficiaryGroup;
-    story?: string; mediaKey?: string; videoKey?: string;
+    priceLink?: string; priceProofKey?: string; mrpPaise: number; beneficiaryFirstName?: string; ageGroup?: string; beneficiaryGroup?: BeneficiaryGroup;
+    story?: string; mediaKey?: string; personKey?: string; videoKey?: string;
   };
   const ngo = await myNgo(event);
   const mine = (await scan<Entry>(T.entry)).filter((e) => e.ngoId === ngo.id);
@@ -122,8 +122,9 @@ async function createEntry(event: AppSyncResolverEvent<Args>) {
     postingBlock(ngo, mine, a.kind) ??
     (!Number.isInteger(a.quantity) || a.quantity < 1 ? "Quantity must be at least 1." : null) ??
     (!Number.isInteger(a.unitPricePaise) || a.unitPricePaise < 100 ? "The price must be at least ₹1." : null) ??
-    (a.unitPricePaise > a.mrpPaise ? `The price can't be above the MRP of ${formatRupees(a.mrpPaise)}.` : null) ??
+    (a.unitPricePaise > a.mrpPaise ? `The price can't be above the ${a.priceLink ? "MRP" : "shop price"} of ${formatRupees(a.mrpPaise)}.` : null) ??
     amountProblem(a.kind, amountAskedPaise) ??
+    productProblem(a) ??
     (a.kind === "Wish" ? wishProblem(a) : null);
   if (problem) throw new Error(problem);
 
@@ -131,10 +132,10 @@ async function createEntry(event: AppSyncResolverEvent<Args>) {
     id: randomUUID(),
     ngoId: ngo.id, ngoName: ngo.name, ngoCity: ngo.city,
     kind: a.kind, item: a.item.trim(), itemKeyword: a.itemKeyword, quantity: a.quantity,
-    unitPricePaise: a.unitPricePaise, mrpPaise: a.mrpPaise, priceLink: a.priceLink,
+    unitPricePaise: a.unitPricePaise, mrpPaise: a.mrpPaise, priceLink: a.priceLink || undefined, priceProofKey: a.priceProofKey,
     amountAskedPaise, amountRaisedPaise: 0, status: "Open",
     beneficiaryFirstName: a.beneficiaryFirstName, ageGroup: a.ageGroup, beneficiaryGroup: a.beneficiaryGroup,
-    story: a.story, mediaKey: a.mediaKey, videoKey: a.videoKey,
+    story: a.story, mediaKey: a.mediaKey, personKey: a.personKey, videoKey: a.videoKey,
     ...stamp("Entry"),
   };
   await db.send(
