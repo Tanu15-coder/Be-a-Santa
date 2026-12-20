@@ -59,7 +59,7 @@ export function DemoPayment({ amountPaise, pay, onDone, onClose }: { amountPaise
         if (stage === "scan") onClose();
       }}
     >
-      <p className="pay-mode">Demo payment (test mode)</p>
+      <p className="pay-mode">Demo payment: no real money moves</p>
       <h2 id={id}>{stage === "received" ? "Payment received" : `Scan to pay ${formatRupees(amountPaise)}`}</h2>
       {stage === "received" ? (
         <svg className="pay-qr pay-tick" viewBox="0 0 100 100" aria-hidden="true">
@@ -72,7 +72,7 @@ export function DemoPayment({ amountPaise, pay, onDone, onClose }: { amountPaise
       <p aria-live="polite">
         {stage === "scan" ? "Waiting for payment…" : stage === "saving" ? "Confirming…" : `${formatRupees(amountPaise)} is on its way to the need.`}
       </p>
-      <p className="pub-small soft">No real money moves.</p>
+      <p className="pub-small pay-note">In future, this step will use a payment gateway such as Razorpay, with UPI, cards and net banking.</p>
       {stage === "scan" && <button type="button" className="button button-quiet" onClick={onClose}>Cancel</button>}
     </dialog>
   );
