@@ -16,8 +16,14 @@ import { taskDue } from "./labels";
 import { ProofOutcome, TaskCard } from "./TaskCard";
 
 async function loadDashboard() {
-  const [ngo, entries, fund] = await Promise.all([backend.getMyNgo(), backend.listMyEntries(), backend.getFundState()]);
-  return { ngo, entries, today: currentDay(fund) };
+  const ngo = await backend.getMyNgo();
+  const [entries, fund, gifts] = await Promise.all([
+    backend.listMyEntries(),
+    backend.getFundState(),
+    // The dashboard still works if only the list of donors fails to load.
+    ngo ? backend.listGiftsToMyNgo().catch(() => []) : [],
+  ]);
+  return { ngo, entries, gifts, today: currentDay(fund) };
 }
 
 const needsNgo = (entry: Entry) => entry.status === "Funded" || entry.status === "Ordered";
@@ -35,7 +41,7 @@ export function Dashboard() {
   const posted = (useLocation().state as { posted?: string } | null)?.posted;
 
   if (!data) return error ? <Trouble message={error} onRetry={reload} /> : <Loading />;
-  const { ngo, entries, today } = data;
+  const { ngo, entries, gifts, today } = data;
   if (!ngo) return <Navigate to="/ngo/register" replace />;
 
   const canPost = !postingBlock(ngo, entries, "Wish");
@@ -91,7 +97,7 @@ export function Dashboard() {
       {entries.length > 0 ? (
         <section className="stack" aria-labelledby="needs">
           <Stitched id="needs">Everything you've posted</Stitched>
-          <NeedsTable entries={entries} />
+          <NeedsTable entries={entries} gifts={gifts} />
         </section>
       ) : (
         canPost && <Empty title="Nothing posted yet">Post a demand or a wish to start.</Empty>

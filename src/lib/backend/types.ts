@@ -1,3 +1,4 @@
+import type { NgoGift } from "../gifts";
 import type { PayoutLine } from "../payout";
 import type { BeneficiaryGroup, Entry, EntryKind, EntryStatus, FundState, ItemKeyword, Ngo, NgoStatus, Role } from "../../types/models";
 
@@ -163,6 +164,8 @@ export interface Backend {
   registerNgo(input: NgoInput): Promise<Ngo>;
   updateMyNgo(input: NgoInput): Promise<Ngo>;
   listMyEntries(): Promise<Entry[]>;
+  /** Who gave to the NGO's own entries, newest first. */
+  listGiftsToMyNgo(): Promise<NgoGift[]>;
   createEntry(input: EntryInput): Promise<Entry>;
   markOrdered(entryId: string): Promise<Entry>;
   submitProof(entryId: string, proofKey: string): Promise<Entry>;

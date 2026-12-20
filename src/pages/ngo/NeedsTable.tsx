@@ -1,5 +1,6 @@
 import { Ribbon, StatusPill } from "../../components/ui";
 import { formatDay } from "../../lib/dates";
+import type { NgoGift } from "../../lib/gifts";
 import { formatRupees } from "../../lib/money";
 import type { Entry, EntryStatus } from "../../types/models";
 import { needName } from "../public/helpers";
@@ -14,7 +15,28 @@ function nextDate(entry: Entry): [string, string] {
   return ["Posted", entry.createdAt];
 }
 
-export function NeedsTable({ entries }: { entries: Entry[] }) {
+function WhoGave({ gifts }: { gifts: NgoGift[] }) {
+  if (!gifts.length) return null;
+  return (
+    <details>
+      <summary>Who gave ({gifts.length})</summary>
+      <ul className="payout-lines">
+        {gifts.map((g) => (
+          <li key={g.id}>
+            <span>
+              <strong>{g.donorName}</strong>
+              {g.donorRef && <span className="soft"> Donor ID {g.donorRef}</span>}
+              <span className="soft">, <span className="nowrap">{formatDay(g.givenOn)}</span></span>
+            </span>
+            <strong>{formatRupees(g.amountPaise)}</strong>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+export function NeedsTable({ entries, gifts }: { entries: Entry[]; gifts: NgoGift[] }) {
   const rows = [...entries].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   return (
     <table className="needs">
@@ -33,6 +55,7 @@ export function NeedsTable({ entries }: { entries: Entry[] }) {
                   {entry.quantity > 1 && `, ${formatRupees(entry.unitPricePaise)} each`}
                 </span>
                 {entry.status === "Cancelled" && <span>Any gifts moved to the Santa Fund.</span>}
+                <WhoGave gifts={gifts.filter((g) => g.entryId === entry.id)} />
                 {entry.proofKey && (
                   <details>
                     <summary>Delivery proof</summary>

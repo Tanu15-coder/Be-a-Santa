@@ -2,6 +2,7 @@ import type { Entry, FundState, Ngo } from "../../types/models";
 import { addDays, todayIST } from "../dates";
 import { checkDocumentText } from "../docCheck";
 import { applyDonation, donationProblem } from "../funding";
+import { giftsToEntries } from "../gifts";
 import { buildNotifications, notifiableChange } from "../notify";
 import { payoutDue, planPayout } from "../payout";
 import { amountProblem, postingBlock, wishProblem } from "../rules";
@@ -199,6 +200,11 @@ export const mockBackend: Backend = {
   async listMyEntries() {
     const ngo = myNgo();
     return done(state.entries.filter((e) => e.ngoId === ngo?.id));
+  },
+
+  async listGiftsToMyNgo() {
+    const ngo = myNgo();
+    return done(giftsToEntries(state.entries.filter((e) => e.ngoId === ngo?.id).map((e) => e.id), state.donations, state.ledger));
   },
 
   async createEntry(input) {

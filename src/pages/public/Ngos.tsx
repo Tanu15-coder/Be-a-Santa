@@ -13,7 +13,9 @@ import { peopleLine } from "./helpers";
 export function Ngos() {
   const { data, error, reload } = useLoad(async () => {
     const [ngos, entries] = await Promise.all([backend.listApprovedNgos(), backend.listPublicEntries()]);
-    return { ngos, entries };
+    // Donors only see NGOs they can give to right now. The others keep their own page and dashboard.
+    const open = new Set(entries.filter(isOpen).map((e) => e.ngoId));
+    return { ngos: ngos.filter((n) => open.has(n.id)), entries };
   });
   const [type, setType] = useState<NgoType | "">("");
   const [city, setCity] = useState("");
@@ -25,7 +27,7 @@ export function Ngos() {
 
   return (
     <>
-      <PageHeader title={data ? countPhrase(data.ngos.length, "NGO you can help", "NGOs you can help", "No NGOs yet") : "NGOs"}>
+      <PageHeader title={data ? countPhrase(data.ngos.length, "NGO you can help", "NGOs you can help", "No NGOs need help right now") : "NGOs"}>
         Every organization here was checked by our team before it could post. A window lights up for each demand completed.
       </PageHeader>
       <form className="pub-filters" aria-label="Filter NGOs" onSubmit={(e) => e.preventDefault()}>
@@ -51,7 +53,7 @@ export function Ngos() {
 
       {error && <Trouble message={error} onRetry={reload} />}
       {!data && !error && <Loading />}
-      {data && ngos.length === 0 && <Empty title={filtered ? "No NGOs match" : "No NGOs yet"}>{filtered ? "Try fewer filters." : "The first ones are being checked."}</Empty>}
+      {data && ngos.length === 0 && <Empty title={filtered ? "No NGOs match" : "No open needs"}>{filtered ? "Try fewer filters." : "Every need is funded right now."}</Empty>}
       {data && ngos.length > 0 && (
         <div className="pub-grid pub-rise">
           {ngos.map((ngo) => {

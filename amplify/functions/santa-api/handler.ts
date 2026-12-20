@@ -15,11 +15,13 @@ import type { BeneficiaryGroup, Entry, EntryKind, FundState, ItemKeyword, Ngo } 
 import { addDays, currentDay } from "../../../src/lib/dates";
 import { checkDocumentText } from "../../../src/lib/docCheck";
 import { applyDonation, donationProblem } from "../../../src/lib/funding";
+import { giftsToEntries } from "../../../src/lib/gifts";
 import { formatRupees } from "../../../src/lib/money";
 import { payoutDue, planPayout } from "../../../src/lib/payout";
 import { isVideoKey, proofCheck } from "../../../src/lib/proof";
 import { amountProblem, postingBlock, wishProblem } from "../../../src/lib/rules";
 import { rankDemands, rankWishes } from "../../../src/lib/scores";
+import type { Donation, FundLedgerRow } from "../../../src/lib/backend/types";
 import { readDocuments } from "./textract";
 
 // Every rule from the Build Spec in one Lambda, routed by the GraphQL field name.
@@ -248,6 +250,13 @@ async function checkNgoDocuments(event: AppSyncResolverEvent<Args>) {
   return { ngoId, docCheck };
 }
 
+/** Who gave to the caller's own entries, by name and short donor ID. */
+async function getMyNgoGifts(event: AppSyncResolverEvent<Args>) {
+  const ngo = await myNgo(event);
+  const [entries, donations, ledger] = await Promise.all([scan<Entry>(T.entry), scan<Donation>(T.donation), scan<FundLedgerRow>(T.ledger)]);
+  return giftsToEntries(entries.filter((e) => e.ngoId === ngo.id).map((e) => e.id), donations, ledger);
+}
+
 // ---------- Donor ----------
 
 async function donate(event: AppSyncResolverEvent<Args>) {
@@ -449,6 +458,7 @@ export const handler = async (event: Event) => {
     case "checkNgoDocuments": return checkNgoDocuments(event);
     case "setDemoDate": return setDemoDate(event);
     case "runSantaFundPayout": return runSantaFundPayout(Boolean(event.arguments.force));
+    case "getMyNgoGifts": return getMyNgoGifts(event);
     case "getNgoLeaderboard": return getNgoLeaderboard();
     case "getWishFeed": return getWishFeed(event);
     default: throw new Error(`Unknown operation ${event.fieldName}`);

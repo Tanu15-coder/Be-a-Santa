@@ -180,6 +180,14 @@ const schema = a
       skipped: a.ref("PayoutLine").required().array().required(),
       balancePaise: a.integer().required(),
     }),
+    NgoGift: a.customType({
+      id: a.id().required(),
+      entryId: a.id().required(),
+      donorName: a.string().required(),
+      donorRef: a.string(),
+      amountPaise: a.integer().required(),
+      givenOn: a.string().required(),
+    }),
     LeaderboardRow: a.customType({
       rank: a.integer().required(),
       entryId: a.id().required(),
@@ -278,6 +286,12 @@ const schema = a
       .arguments({ date: a.string(), days: a.integer() })
       .returns(a.ref("FundState"))
       .authorization((allow) => [allow.group("Admin")])
+      .handler(a.handler.function(santaApi)),
+    // Who gave to the caller's own entries. Donation rows themselves stay readable only by the donor and admins.
+    getMyNgoGifts: a
+      .query()
+      .returns(a.ref("NgoGift").required().array().required())
+      .authorization((allow) => [allow.group("NGO")])
       .handler(a.handler.function(santaApi)),
     getNgoLeaderboard: a
       .query()

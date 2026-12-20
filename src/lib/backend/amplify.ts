@@ -218,6 +218,8 @@ export const amplifyBackend: Backend = {
     return (await everyPage((page) => client.models.Entry.listEntryByNgoId({ ngoId: ngo.id }, page))).map(toEntry);
   },
 
+  listGiftsToMyNgo: async () => (await ask(client.queries.getMyNgoGifts())).map(withoutNulls),
+
   createEntry: async (input) => toEntry(await ask(client.mutations.createEntry(input))),
   markOrdered: async (entryId) => toEntry(await ask(client.mutations.markOrdered({ entryId }))),
   submitProof: async (entryId, proofKey) => toEntry(await ask(client.mutations.submitProof({ entryId, proofKey }))),
