@@ -403,9 +403,10 @@ function publicEntries(): Entry[] {
   return state.entries.filter((e) => approved.has(e.ngoId) && e.status !== "Cancelled");
 }
 
-/** A drawn stand-in for the seed's photos, which exist only as keys. Videos have none. */
+/** The seed's photos are in public/seed-photos/ under their keys. Other seed pictures, such as certificates, get a drawn stand-in. Videos have none. */
 function samplePicture(key: string): string | null {
   if (!key.includes("seed") || !/\.(jpe?g|png|webp)$/i.test(key)) return null;
+  if (/^(wish-media|proof)\//.test(key)) return `${import.meta.env.BASE_URL}seed-photos/${key}`;
   const name = (key.split("/").pop() ?? "").replace(/^seed-|\.\w+$/g, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
 <rect width="640" height="420" fill="#12463a"/><circle cx="520" cy="90" r="60" fill="#f2b134" opacity=".9"/>
