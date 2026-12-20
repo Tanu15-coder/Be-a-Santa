@@ -36,10 +36,10 @@ export const ITEM_ART: Record<ItemKeyword, { src: string; tone: "berry" | "pine"
   Sweater: { src: "/items/sweater.png", tone: "gold" },
   Shoes: { src: "/items/shoes.png", tone: "pine" },
   Book: { src: "/items/book.png", tone: "gold" },
-  Toy: { src: "/items/toy.png", tone: "gold" },
+  Toy: { src: "/items/kit.png", tone: "pine" },
   Food: { src: "/items/sack.png", tone: "gold" },
   Bag: { src: "/items/bag.png", tone: "gold" },
-  Other: { src: "/items/kit.png", tone: "pine" },
+  Other: { src: "/items/blanket.png", tone: "gold" },
 };
 
 /** The day the app treats as today: the admin's demo date when set. */
