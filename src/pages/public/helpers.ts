@@ -36,8 +36,13 @@ export function needName(e: Pick<Entry, "kind" | "item" | "quantity" | "benefici
 
 export type WishLike = Pick<
   WishFeedRow,
-  "ngoName" | "ngoCity" | "item" | "itemKeyword" | "beneficiaryFirstName" | "ageGroup" | "story" | "mediaKey" | "amountAskedPaise" | "amountRaisedPaise"
+  "ngoName" | "ngoCity" | "item" | "itemKeyword" | "beneficiaryFirstName" | "ageGroup" | "story" | "mediaKey" | "videoKey" | "amountAskedPaise" | "amountRaisedPaise"
 > & { id: string };
+
+/** Demo wishes that show the Story tag without a video file, so the feature can be seen. */
+const DEMO_STORIES = ["seed-entry-9", "seed-entry-13"];
+
+export const hasStory = (w: { id: string; videoKey?: string }) => Boolean(w.videoKey) || DEMO_STORIES.includes(w.id);
 
 export const rowToWish = (r: WishFeedRow): WishLike => ({ ...r, id: r.entryId });
 

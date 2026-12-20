@@ -9,7 +9,7 @@ import { backend } from "../../lib/backend";
 import { parseRupees } from "../../lib/money";
 import { BENEFICIARY_GROUPS, type BeneficiaryGroup } from "../../types/models";
 import { BENEFICIARY_GROUP_LABEL } from "../ngo/labels";
-import { rowToWish } from "./helpers";
+import { hasStory, rowToWish } from "./helpers";
 import { WishCard } from "./parts";
 
 const unique = (values: (string | undefined)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
@@ -31,7 +31,7 @@ export function Wishes() {
       (!age || r.ageGroup === age) &&
       (!city || r.ngoCity === city) &&
       (!limitPaise || (direction === "under" ? r.remainingPaise <= limitPaise : r.remainingPaise >= limitPaise)) &&
-      (!video || Boolean(r.videoKey)),
+      (!video || hasStory({ id: r.entryId, videoKey: r.videoKey })),
   );
   const filtered = Boolean(group || age || city || limitPaise || video);
   const title = data ? countPhrase(data.length, "wish is waiting", "wishes are waiting", "Every wish is funded") : "Wishes";

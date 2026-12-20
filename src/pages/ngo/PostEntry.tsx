@@ -226,6 +226,7 @@ function EntryForm({ kind, ngo }: { kind: EntryKind; ngo: Ngo }) {
               beneficiaryFirstName: isWish ? form.firstName.trim() || "First name" : "For everyone",
               ageGroup: isWish ? form.ageGroup : undefined,
               mediaKey: photoUrl,
+              videoKey: isWish && video.length ? video[0].name : undefined,
               amountAskedPaise: total,
               amountRaisedPaise: 0,
             }}

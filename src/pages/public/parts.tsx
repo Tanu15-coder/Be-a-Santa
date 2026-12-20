@@ -15,7 +15,8 @@ import { formatRupees, parseRupees } from "../../lib/money";
 import { isOpen, remainingPaise } from "../../lib/scores";
 import type { Entry, ItemKeyword } from "../../types/models";
 import { DemoPayment } from "./DemoPayment";
-import { isDelivered, ITEM_TONE, type WishLike } from "./helpers";
+import { hasStory, isDelivered, ITEM_TONE, type WishLike } from "./helpers";
+import { VideoStory } from "./VideoStory";
 
 const isVideo = (key: string) => /\.mp4$/i.test(key);
 /** A photo picked in the posting form, shown in its preview before it is uploaded. */
@@ -64,11 +65,12 @@ export function PriceProof({ entry }: { entry: Entry }) {
 export function WishCard({ wish }: { wish: WishLike }) {
   const left = remainingPaise({ amountAskedPaise: wish.amountAskedPaise, amountRaisedPaise: wish.amountRaisedPaise });
   const name = wish.beneficiaryFirstName ?? "A child";
+  const [watching, setWatching] = useState(false);
   return (
     <article className={`need-card ${ITEM_TONE[wish.itemKeyword]}`}>
       <div className="need-card-art">
         {wish.mediaKey && !isVideo(wish.mediaKey) ? <EntryPhoto mediaKey={wish.mediaKey} itemKeyword={wish.itemKeyword} alt={wish.item} /> : <ItemArt keyword={wish.itemKeyword} />}
-        {wish.mediaKey && <span className="story-badge">Story</span>}
+        {hasStory(wish) && <button type="button" className="story-badge" onClick={() => setWatching(true)}>Story<span className="sr-only">: watch {name}'s video</span></button>}
       </div>
       <div className="need-card-words">
         <p className="need-card-who">{name}{wish.ageGroup && `, ${wish.ageGroup}`}</p>
@@ -84,6 +86,7 @@ export function WishCard({ wish }: { wish: WishLike }) {
           </Link>
         </div>
       </div>
+      {watching && <VideoStory name={name} item={wish.item} demo={wish.id.startsWith("seed-")} videoKey={wish.videoKey} onClose={() => setWatching(false)} />}
     </article>
   );
 }
