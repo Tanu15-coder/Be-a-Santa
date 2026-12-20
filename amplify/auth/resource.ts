@@ -8,7 +8,8 @@ export const auth = defineAuth({
   userAttributes: {
     "custom:role": { dataType: "String", mutable: false },
   },
-  groups: ["Donor", "NGO", "Admin"],
+  // Order sets precedence: an admin who also signed up as a donor keeps Admin access.
+  groups: ["Admin", "NGO", "Donor"],
   triggers: { postConfirmation },
   access: (allow) => [allow.resource(postConfirmation).to(["addUserToGroup"])],
 });

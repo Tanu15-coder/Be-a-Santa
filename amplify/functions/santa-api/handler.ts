@@ -32,6 +32,7 @@ const T = {
   donation: process.env.DONATION_TABLE!,
   ledger: process.env.FUND_LEDGER_TABLE!,
   fund: process.env.FUND_STATE_TABLE!,
+  profile: process.env.USER_PROFILE_TABLE!,
 };
 
 type Args = Record<string, unknown>;
@@ -71,6 +72,15 @@ function ownerOf(event: AppSyncResolverEvent<Args>): string {
   const id = event.identity as AppSyncIdentityCognito | null;
   if (!id?.sub) throw new Error("Please log in first.");
   return `${id.sub}::${id.username}`;
+}
+
+/** The donor's chosen display name, never their email: it appears on the public Santa Fund ledger. */
+async function displayName(event: AppSyncResolverEvent<Args>): Promise<string> {
+  const sub = (event.identity as AppSyncIdentityCognito | null)?.sub;
+  if (!sub) return "A donor";
+  const got = await db.send(new GetCommand({ TableName: T.profile, Key: { id: sub } }));
+  const name = (got.Item?.displayName as string | undefined)?.trim();
+  return name || "A donor";
 }
 
 async function myNgo(event: AppSyncResolverEvent<Args>): Promise<Ngo> {
@@ -206,9 +216,8 @@ async function submitProof(event: AppSyncResolverEvent<Args>) {
 
 async function donate(event: AppSyncResolverEvent<Args>) {
   const { target, entryId, amountPaise } = event.arguments as { target: "Entry" | "SantaFund"; entryId?: string; amountPaise: number };
-  const id = event.identity as AppSyncIdentityCognito;
   const donorId = ownerOf(event);
-  const donorName = (id.claims?.name as string | undefined) ?? (id.claims?.email as string | undefined) ?? id.username;
+  const donorName = await displayName(event);
   const fund = await getFund();
   const today = currentDay(fund);
   const donationId = randomUUID();

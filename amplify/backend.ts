@@ -19,6 +19,7 @@ for (const [model, variable] of [
   ["Donation", "DONATION_TABLE"],
   ["FundLedger", "FUND_LEDGER_TABLE"],
   ["FundState", "FUND_STATE_TABLE"],
+  ["UserProfile", "USER_PROFILE_TABLE"],
 ] as const) {
   tables[model].grantReadWriteData(api);
   env(variable, tables[model].tableName);
