@@ -87,13 +87,13 @@ main > .pub-home > .pub-band:first-child, main > .pub-band:first-child { margin-
 /* Filters */
 .pub-filters { display: flex; flex-wrap: wrap; gap: .9rem 1.5rem; align-items: end; background: var(--snow); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.5rem; }
 .pub-filters > label:not(.check) { display: grid; gap: .2rem; font-weight: 600; }
-.pub-filters select { font: inherit; font-weight: 400; padding: .4rem .6rem; border: 1.5px solid #7d9692; border-radius: 6px; background: var(--snow); color: inherit; min-width: 9rem; }
+.pub-filters select { font: inherit; font-weight: 400; padding: .4rem .6rem; border: 1.5px solid #7d9692; border-radius: 6px; background: var(--snow); color: var(--ink); min-width: 9rem; }
 .pub-filters .check { align-items: center; padding-bottom: .4rem; }
 .pub-filters .check input { margin-top: 0; }
 .pub-filter-amount { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; align-items: end; }
 .pub-filter-amount legend { font-weight: 600; padding: 0; margin-bottom: .2rem; width: 100%; }
 .pub-filter-amount select { min-width: 6.5rem; }
-.pub-filter-amount input { font: inherit; padding: .4rem .6rem; border: 1.5px solid #7d9692; border-radius: 6px; background: var(--snow); color: inherit; width: 8.5rem; }
+.pub-filter-amount input { font: inherit; padding: .4rem .6rem; border: 1.5px solid #7d9692; border-radius: 6px; background: var(--snow); color: var(--ink); width: 8.5rem; }
 
 /* Wish or need page */
 .pub-entry { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); align-items: start; }
